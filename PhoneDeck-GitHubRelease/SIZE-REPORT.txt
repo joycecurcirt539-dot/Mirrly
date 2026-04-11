@@ -1,0 +1,29 @@
+PhoneDeck release size report
+
+Clean release folder:
+- _release\PhoneDeck-GitHubRelease: 132.36 MB
+- runtime\_app\PhoneDeck: 116.10 MB
+- runtime\_bin: 16.16 MB
+- runtime\_support: 0.10 MB
+
+Compressed GitHub Release asset:
+- _release\PhoneDeck-GitHubRelease-win-x64.zip: about 53.30 MB
+
+Current workspace size diagnosis:
+- Full _app\PhoneDeck folder: about 576.92 MB
+- _app\PhoneDeck\bin: about 466.26 MB
+- _app\PhoneDeck\obj: about 103.84 MB
+- _app\PhoneDeck without bin/obj: about 6.82 MB
+
+Recommended future .gitignore candidates:
+- _app/PhoneDeck/bin/
+- _app/PhoneDeck/obj/
+- _app/PhoneDeck/build-diag.log
+- _release/
+- _support/wifi-debug/state/
+- **/*.WebView2/
+- runtime/_support/webview2-user-data/
+
+Notes:
+- _bin/scrcpy is required for the portable release because it contains scrcpy and adb.
+- If the source repository should stay small, keep _bin out of git and ship it only in GitHub Release assets.

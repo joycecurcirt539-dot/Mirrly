@@ -1,12 +1,15 @@
-# Build outputs
-_app/PhoneDeck/bin/
-_app/PhoneDeck/obj/
-**/bin/
-**/obj/
+# Release-only repository layout
+/_app/
+/_bin/
+/_support/
+/docs/
+/PhoneDeck.bat
+/THIRD_PARTY_NOTICES.md
+/_release/
 
-# Release artifacts
-_release/
+# Track only the published archive in the root
 *.zip
+!PhoneDeck-GitHubRelease-win-x64.zip
 *.7z
 *.rar
 

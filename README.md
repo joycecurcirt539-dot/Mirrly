@@ -1,56 +1,67 @@
 # PhoneDeck
 
-PhoneDeck is a Windows desktop control panel for [scrcpy](https://scrcpy.dev/) that makes Android screen mirroring easier to use from a clean WinUI interface. It keeps the power of scrcpy, ADB, USB debugging, Wi-Fi debugging, launch profiles, audio/video settings and logs in one app instead of forcing users to remember terminal commands.
+PhoneDeck — это готовая Windows-оболочка для [scrcpy](https://scrcpy.dev/), сделанная для пользователей из СНГ. Приложение упрощает запуск трансляции Android-устройства на ПК: не нужно помнить команды `adb` и `scrcpy`, все основные действия вынесены в удобный интерфейс WinUI.
 
-The project is built for people who want scrcpy to feel like an app: open PhoneDeck, choose a device, launch a profile, pair over Wi-Fi with a QR code when needed, and troubleshoot errors from inside the interface.
+Этот репозиторий оформлен как пользовательский дистрибутив. Здесь лежит уже готовая portable-версия приложения: папка с полностью рабочим релизом и zip-архив для быстрой загрузки.
 
-## Credits
+## Авторы и благодарности
 
-PhoneDeck stands on top of the upstream scrcpy project.
+PhoneDeck опирается на upstream-проект scrcpy.
 
-- Upstream project: [scrcpy](https://scrcpy.dev/)
-- Upstream GitHub: [Genymobile/scrcpy](https://github.com/Genymobile/scrcpy)
-- Previous developer / original core technology: the scrcpy developers and maintainers
-- Current developer of this PhoneDeck build: [joycecurcirt539-dot](https://github.com/joycecurcirt539-dot)
-- Current developer Telegram: [@WhyOKyHb](https://t.me/WhyOKyHb)
-- Support the current author: [daLink](https://dalink.to/cartneyzix)
+- Прошлый разработчик / upstream-основа: [scrcpy](https://scrcpy.dev/)
+- GitHub upstream-проекта: [Genymobile/scrcpy](https://github.com/Genymobile/scrcpy)
+- Текущий разработчик этой сборки PhoneDeck: [joycecurcirt539-dot](https://github.com/joycecurcirt539-dot)
+- Telegram текущего разработчика: [@WhyOKyHb](https://t.me/WhyOKyHb)
+- Поддержать автора: [daLink](https://dalink.to/cartneyzix)
 
-PhoneDeck is not an official scrcpy project. It is a separate desktop shell and workflow layer that bundles and automates scrcpy/ADB for convenience.
+PhoneDeck не является официальным приложением scrcpy. Это отдельная desktop-оболочка, которая упаковывает и автоматизирует работу со `scrcpy`, `adb`, Wi‑Fi Debugging и пользовательскими профилями запуска.
 
-## What PhoneDeck Can Do
+## Что лежит в репозитории
 
-- Detect Android devices connected through USB.
-- Detect and connect Android devices available through Wi-Fi debugging.
-- Pair a phone over Wi-Fi using a QR code from inside the app.
-- Pair manually by IP:port and pairing code.
-- Launch scrcpy sessions with different profiles.
-- Start a regular screen mirroring session.
-- Start a low-latency / gaming-oriented session.
-- Start a hidden/background-oriented session.
-- Edit scrcpy settings from the UI without manually editing every command.
-- Configure video codec, bitrate, FPS and size.
-- Configure audio codec, source, duplication and buffers.
-- Configure keyboard and mouse modes, including UHID-oriented workflows.
-- Configure window behavior such as always-on-top, borderless, fullscreen and screen-off behavior.
-- Open the project/runtime folder and config file quickly.
-- Keep app-level error logs and show only real errors in the logs page.
-- Show author/support information in the app.
+В корне репозитория находятся только готовые файлы для пользователей:
 
-## Download For Users
+- `PhoneDeck-GitHubRelease/` — полностью рабочая portable-папка приложения
+- `PhoneDeck-GitHubRelease-win-x64.zip` — тот же релиз в zip-архиве
+- `README.md` — инструкция на русском языке
 
-The recommended user version is the portable zip from GitHub Releases.
+Если тебе нужно просто пользоваться приложением, исходники для этого не нужны.
 
-1. Open the repository Releases page.
-2. Download `PhoneDeck-GitHubRelease-win-x64.zip`.
-3. Extract the zip into a normal folder, for example `C:\Apps\PhoneDeck`.
-4. Run `PhoneDeck.bat` from the root of the extracted folder.
-5. Keep the `runtime` folder next to `PhoneDeck.bat`.
+## Что умеет PhoneDeck
 
-Do not move only `PhoneDeck.exe` out of the runtime folder. The app needs its WinUI resources, scrcpy binaries, ADB, scripts and config files next to it.
+- Показывает Android-устройства, подключенные по USB.
+- Работает с беспроводочной отладкой Android по Wi‑Fi.
+- Позволяет связать телефон через QR-код прямо из приложения.
+- Поддерживает ручное связывание по `IP:port` и pairing code.
+- Запускает обычную трансляцию экрана через scrcpy.
+- Запускает низколатентный профиль для игр и быстрого отклика.
+- Запускает скрытый/фоновый профиль.
+- Дает настраивать scrcpy через интерфейс, а не через ручные команды.
+- Хранит логи только ошибок приложения.
+- Показывает страницу поддержки автора с актуальной ссылкой на донат.
 
-## Release Folder Structure
+## Системные требования
 
-The portable release is intentionally structured like this:
+- Windows 10 или Windows 11 `x64`
+- Android-устройство с включенной отладкой
+- USB-кабель для проводного режима
+- Общая локальная сеть для режима Wi‑Fi
+- Microsoft Edge WebView2 Runtime
+
+На большинстве современных систем Windows WebView2 уже установлен.
+
+## Как скачать и запустить
+
+Рекомендуемый вариант:
+
+1. Открой страницу [Releases](https://github.com/joycecurcirt539-dot/PhoneDeck/releases).
+2. Скачай `PhoneDeck-GitHubRelease-win-x64.zip`.
+3. Распакуй архив в обычную папку, например `C:\Apps\PhoneDeck`.
+4. Запусти `PhoneDeck.bat` из корня распакованной папки.
+5. Не выноси `PhoneDeck.exe` отдельно из `runtime`, приложению нужны соседние файлы WinUI, `adb`, `scrcpy`, скрипты и конфиги.
+
+Альтернативно можно скачать прямо папку `PhoneDeck-GitHubRelease` из репозитория, но обычным пользователям удобнее пользоваться именно архивом из релизов.
+
+## Структура portable-версии
 
 ```text
 PhoneDeck-GitHubRelease/
@@ -79,286 +90,171 @@ PhoneDeck-GitHubRelease/
       wifi-debug/
 ```
 
-`PhoneDeck.bat` is the user-facing launcher. It starts the app from the correct working directory and keeps runtime state, including WebView2 data, away from the app files.
+`PhoneDeck.bat` — это основной пользовательский лаунчер. Он запускает приложение из правильной рабочей директории и не дает временным данным WebView2 смешиваться с основными файлами приложения.
 
-## Requirements
+## Быстрый старт: подключение по USB
 
-For the portable release:
+Это самый простой и стабильный вариант подключения.
 
-- Windows 10 or Windows 11 x64.
-- A phone or tablet with Android debugging enabled.
-- A USB cable for USB mode.
-- A shared local network for Wi-Fi mode.
-- Microsoft Edge WebView2 Runtime. It is already installed on most modern Windows systems.
+1. На телефоне открой `Настройки`.
+2. Включи `Параметры разработчика`.
+3. Включи `USB debugging`.
+4. Подключи телефон к ПК по кабелю.
+5. Подтверди RSA-запрос на экране телефона.
+6. Запусти `PhoneDeck.bat`.
+7. Открой вкладку `USB Хаб`.
+8. При необходимости нажми обновление списка.
+9. Выбери устройство.
+10. Нажми запуск трансляции.
 
-For building from source:
+Если подключено несколько устройств, обязательно выбери нужное перед стартом сессии.
 
-- Windows.
-- .NET SDK that can build `net10.0-windows10.0.26100.0`.
-- Windows App SDK compatible toolchain.
-- PowerShell.
-- Git.
+## Быстрый старт: подключение по Wi‑Fi через QR
 
-## Quick Start: USB Connection
+Этот вариант удобен, если не хочется использовать кабель.
 
-Use USB when you want the simplest and most stable connection.
+1. Убедись, что телефон и ПК находятся в одной локальной сети.
+2. На телефоне включи `Параметры разработчика`.
+3. Открой `Wireless debugging`.
+4. Выбери режим связывания по QR-коду.
+5. Запусти `PhoneDeck.bat`.
+6. Открой вкладку `Wi‑Fi Хаб`.
+7. Сканируй QR-код, который показывает PhoneDeck.
+8. Дождись связывания устройства и подключения `adb`.
+9. После появления устройства запусти Wi‑Fi-сессию.
 
-1. On Android, open Settings.
-2. Enable Developer options. Usually this is done by tapping Build number several times.
-3. In Developer options, enable USB debugging.
-4. Connect the phone to the PC with a USB cable.
-5. Confirm the RSA debugging prompt on the phone.
-6. Launch `PhoneDeck.bat`.
-7. Open `USB Хаб`.
-8. Click refresh if the device did not appear immediately.
-9. Select the device.
-10. Click `Запустить трансляцию`.
+Если телефон не успел считать код, просто обнови QR и повтори сканирование.
 
-If multiple devices are connected, select the exact device in the list before launching a session.
+## Быстрый старт: подключение по Wi‑Fi через код
 
-## Quick Start: Wi-Fi With QR Code
+Если QR-вариант неудобен, можно связать устройство вручную.
 
-Use QR pairing when you want cable-free connection and your Android version supports wireless debugging.
+1. Телефон и ПК должны быть в одной сети.
+2. На телефоне открой `Wireless debugging`.
+3. Выбери связывание по коду.
+4. В приложении укажи `IP:port` для pairing.
+5. Введи pairing code с телефона.
+6. Нажми кнопку связывания.
+7. Подожди, пока PhoneDeck выполнит pairing и подключит основной Wi‑Fi debug endpoint.
+8. После появления устройства запусти профиль.
 
-1. Make sure the PC and phone are on the same local network.
-2. On Android, enable Developer options.
-3. Open Developer options.
-4. Enable Wireless debugging.
-5. Open the wireless debugging pairing screen.
-6. Choose pairing with QR code.
-7. Launch `PhoneDeck.bat`.
-8. Open `Wi‑Fi Хаб`.
-9. Scan the QR code shown in PhoneDeck with the phone.
-10. Wait while PhoneDeck pairs the phone, detects the connect service and connects ADB.
-11. When the device appears as connected, start the Wi-Fi session.
-
-The QR code refreshes automatically. If the phone does not react, click `Обновить код` and scan the new code.
-
-## Quick Start: Wi-Fi With Pairing Code
-
-Use pairing code mode when QR pairing is not convenient.
-
-1. Make sure the PC and phone are on the same local network.
-2. On Android, open Wireless debugging.
-3. Choose pairing with code.
-4. PhoneDeck may auto-detect the pairing IP:port. If not, copy it manually into the address field.
-5. Enter the pairing code shown on the phone.
-6. Click `Связать устройство`.
-7. Wait for PhoneDeck to pair and connect to the main Wi-Fi debug port.
-8. Launch the Wi-Fi profile after the device appears.
-
-## Main Screens
+## Основные вкладки приложения
 
 ### USB Хаб
 
-The USB hub is the main screen for wired devices.
+Основной экран для проводных устройств.
 
-- Shows connected devices.
-- Shows whether the selected device is ready.
-- Starts standard scrcpy mirroring.
-- Starts the low-latency / gaming profile.
-- Starts the hidden/background profile.
-- Opens the runtime folder.
-- Opens the config file.
+- Показывает список устройств по USB.
+- Позволяет запустить обычную трансляцию.
+- Позволяет запустить low-latency профиль.
+- Позволяет запустить скрытый/фоновый профиль.
+- Позволяет быстро открыть рабочую папку и конфиг.
 
 ### Wi‑Fi Хаб
 
-The Wi-Fi hub handles wireless debugging.
+Экран для беспроводочной отладки.
 
-- Shows an animated QR code for pairing.
-- Auto-pairs when the phone scans the QR code.
-- Searches for mDNS pairing and connect services.
-- Lets you connect to discovered Wi-Fi debug services.
-- Lets you manually enter IP:port and pairing code.
-- Can disconnect one or all Wi-Fi devices.
-- Refreshes the ADB state in the background.
+- Показывает QR-код для pairing.
+- Автоматически обновляет и анимирует QR-код.
+- Ищет `mDNS` pairing/connect-сервисы.
+- Позволяет подключаться к найденным устройствам.
+- Поддерживает ручной ввод `IP:port` и pairing code.
+- Позволяет отключать одно или все Wi‑Fi-устройства.
 
 ### Настройки
 
-The settings page edits `scrcpy-settings.ini` through the app UI.
+Экран настроек работает с `scrcpy-settings.ini`.
 
-Profiles:
+Доступны профили:
 
-- `global`: base settings shared by all profiles.
-- `standard`: everyday mirroring.
-- `hidden`: hidden/no-console oriented launch behavior.
-- `low-latency`: lower-latency profile for gaming and fast interaction.
-- `wifi`: Wi-Fi-specific settings.
+- `global`
+- `standard`
+- `hidden`
+- `low-latency`
+- `wifi`
 
-Setting groups:
+Через интерфейс можно настроить:
 
-- Video and screen.
-- Audio and recording.
-- Input and keyboard.
-- Window and interface.
-- Advanced options.
-
-When you save settings, PhoneDeck writes only real overrides where possible, so profiles can inherit from global/default values.
+- видео и экран
+- аудио
+- ввод и клавиатуру
+- поведение окна
+- дополнительные параметры запуска
 
 ### Поддержать автора
 
-The support page contains attribution and author links.
+На этой вкладке находятся:
 
-- Previous developer / upstream: scrcpy and its maintainers.
-- Current PhoneDeck developer: [joycecurcirt539-dot](https://github.com/joycecurcirt539-dot).
-- Telegram: [@WhyOKyHb](https://t.me/WhyOKyHb).
-- Donations: [daLink](https://dalink.to/cartneyzix).
+- упоминание прошлого разработчика / upstream-проекта scrcpy
+- данные текущего разработчика
+- ссылка на донат через `daLink`
+- QR-код для поддержки автора
 
 ### Логи
 
-The logs page shows app errors.
+Эта вкладка показывает только реальные ошибки приложения.
 
-PhoneDeck records only errors, not normal informational events. This keeps the log useful when something actually breaks.
+Телеметрия и лишний спам не пишутся. Это сделано специально, чтобы при проблеме можно было быстро увидеть действительно важную ошибку.
 
-Typical logged sources:
+Типичные источники ошибок:
 
-- WinUI unhandled exceptions.
-- AppDomain unhandled exceptions.
-- Unobserved task exceptions.
-- ADB/scrcpy workflow errors.
-- Wi-Fi pairing and QR automation errors.
+- необработанные WinUI-исключения
+- `AppDomain` unhandled exceptions
+- `TaskScheduler` unobserved task exceptions
+- ошибки Wi‑Fi pairing
+- ошибки запуска `adb` и `scrcpy`
 
-## Configuration File
+## Где лежат настройки
 
-The runtime config is stored here:
-
-```text
-_support/config/scrcpy-settings.ini
-```
-
-In a portable release, the same path exists under:
+В portable-версии рабочий конфиг находится здесь:
 
 ```text
 runtime/_support/config/scrcpy-settings.ini
 ```
 
-You can edit the config through PhoneDeck or open the file manually. If a setting is empty, PhoneDeck/scrcpy usually falls back to the profile default.
+Именно этот файл меняет приложение при сохранении настроек.
 
-## Build From Source
+## Что важно знать
 
-Clone the repository and build the WinUI app:
+### Если приложение пишет, что не может найти `MainWindow.xaml`
 
-```powershell
-git clone https://github.com/joycecurcirt539-dot/PhoneDeck.git
-cd PhoneDeck
-dotnet build _app\PhoneDeck\PhoneDeck.csproj -p:Platform=x64
-```
+Нужно использовать целую релизную папку или целый zip-архив после полной распаковки. Нельзя запускать только один `PhoneDeck.exe`, потому что рядом должны лежать `.xbf`, `.pri`, `Pages`, `Assets` и runtime-библиотеки.
 
-Run the development launcher:
+### Если USB-устройство не видно
 
-```powershell
-.\PhoneDeck.bat
-```
+- Переподключи кабель.
+- Подтверди RSA-разрешение на телефоне.
+- Проверь, включена ли USB-отладка.
+- Попробуй другой порт или кабель.
+- Обнови список устройств в `USB Хаб`.
 
-Force rebuild and launch:
+### Если не работает Wi‑Fi pairing
 
-```powershell
-.\PhoneDeck.bat --rebuild
-```
+- Убедись, что телефон и ПК в одной сети.
+- Временно отключи VPN, если он мешает локальному обнаружению.
+- Держи экран pairing на телефоне открытым во время сканирования.
+- Обнови QR-код и попробуй еще раз.
+- Если QR не помогает, используй pairing code.
 
-The development launcher builds and starts:
+### Если устройство отображается дважды
 
-```text
-_app/PhoneDeck/bin/x64/Debug/net10.0-windows10.0.26100.0/win-x64/PhoneDeck.exe
-```
+ADB может показывать один и тот же физический телефон через разные сетевые serial, порты и `mDNS`-алиасы. Улучшенная логика объединения одинаковых устройств уже запланирована и будет дорабатываться дальше.
 
-## Creating A Portable Release
+### Если SmartScreen ругается
 
-The current release package is prepared outside git under `_release`.
+Для неподписанных portable-приложений Windows это нормальная ситуация. Скачивай архив только из официального репозитория и проверяй, что внутри структура совпадает с этим README.
 
-The important rule is: the GitHub source repository should not store `bin`, `obj` or generated release folders. The ready-to-run zip should be uploaded as a GitHub Release asset instead.
+## Поддержать автора
 
-Current measured size:
+- GitHub: [joycecurcirt539-dot](https://github.com/joycecurcirt539-dot)
+- Telegram: [@WhyOKyHb](https://t.me/WhyOKyHb)
+- Донат: [daLink](https://dalink.to/cartneyzix)
 
-- Clean release folder: about `132 MB`.
-- Compressed release zip: about `53 MB`.
-- Source app without `bin/obj`: about `7 MB`.
-- Build output folders were the reason the local workspace looked close to `578 MB`.
+## Статус проекта
 
-## Troubleshooting
+PhoneDeck развивается как удобная пользовательская оболочка вокруг `scrcpy`. В ближайших обновлениях будут улучшаться:
 
-### The app says it cannot find `MainWindow.xaml`
-
-Use the latest release zip and extract the whole archive. Do not copy only `PhoneDeck.exe`. The app needs `.xbf`, `.pri`, `Pages`, `Assets` and runtime DLL files next to the executable.
-
-### USB device does not appear
-
-- Reconnect the USB cable.
-- Confirm the RSA prompt on the phone.
-- Check that USB debugging is enabled.
-- Try another cable or port.
-- Click refresh in `USB Хаб`.
-
-### Wi-Fi pairing does not work
-
-- Make sure PC and phone are on the same network.
-- Disable VPN temporarily if local discovery is blocked.
-- Keep the Android wireless debugging pairing screen open while scanning.
-- Regenerate the QR code in PhoneDeck.
-- Try pairing code mode if QR mode fails.
-
-### Wi-Fi device connects twice or appears duplicated
-
-ADB can expose the same physical phone through different network serials, ports or mDNS aliases. PhoneDeck already collapses some mDNS aliases, and deeper physical-device matching is planned so IP/QR paths are recognized as the same phone more reliably.
-
-### SmartScreen warns about the app
-
-Portable unsigned Windows apps can trigger SmartScreen warnings. This does not automatically mean the app is malicious. Download releases only from the official repository and verify that the archive structure matches this README.
-
-### Logs are needed
-
-Open the `Логи` tab in PhoneDeck. The app stores error logs under the current Windows user profile, in the local application data area.
-
-## Repository Layout
-
-```text
-PhoneDeck/
-  PhoneDeck.bat
-  README.md
-  THIRD_PARTY_NOTICES.md
-  _app/
-    PhoneDeck/
-      App.xaml
-      MainWindow.xaml
-      Models/
-      Pages/
-      Services/
-      Assets/
-  _bin/
-    scrcpy/
-  _support/
-    config/
-    launchers/
-    wifi-debug/
-```
-
-## What Should Stay Out Of Git
-
-The repository intentionally ignores:
-
-- `_app/PhoneDeck/bin/`
-- `_app/PhoneDeck/obj/`
-- `_release/`
-- WebView2 runtime cache folders.
-- Wi-Fi state files.
-- Logs and build diagnostics.
-
-These files are generated locally and can make the project look hundreds of megabytes larger than it really is.
-
-## Third-Party Components
-
-PhoneDeck uses and bundles third-party components. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-
-Most importantly, scrcpy is the upstream mirroring engine and ADB/scrcpy are required for the app to do useful work.
-
-## Project Status
-
-PhoneDeck is an actively iterated desktop shell around scrcpy. Expect UI, Wi-Fi workflows and device identity handling to keep improving.
-
-Planned or likely next improvements:
-
-- Better duplicate-device detection when the same phone is connected by IP and QR/mDNS paths.
-- More polished release automation.
-- Cleaner diagnostics for Wi-Fi pairing failures.
-- More detailed user-facing status for ADB and scrcpy processes.
-
+- определение одинаковых устройств при разных способах подключения
+- стабильность Wi‑Fi pairing
+- визуальная часть интерфейса
+- диагностика и логи ошибок

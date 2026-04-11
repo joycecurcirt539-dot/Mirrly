@@ -3,13 +3,13 @@
 /_bin/
 /_support/
 /docs/
-/PhoneDeck.bat
+/Mirrly.bat
 /THIRD_PARTY_NOTICES.md
 /_release/
 
 # Track only the published archive in the root
 *.zip
-!PhoneDeck-GitHubRelease-win-x64.zip
+!Mirrly-GitHubRelease-win-x64.zip
 *.7z
 *.rar
 
@@ -22,7 +22,7 @@ runtime/_support/webview2-user-data/
 
 # Logs and diagnostics
 *.log
-_app/PhoneDeck/build-diag.log
+_app/Mirrly/build-diag.log
 
 # User/editor files
 .vs/

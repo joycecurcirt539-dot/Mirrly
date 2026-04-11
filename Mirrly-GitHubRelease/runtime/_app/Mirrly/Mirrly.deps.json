@@ -7,7 +7,7 @@
   "targets": {
     ".NETCoreApp,Version=v10.0": {},
     ".NETCoreApp,Version=v10.0/win-x64": {
-      "PhoneDeck/1.0.0": {
+      "Mirrly/1.0.0": {
         "dependencies": {
           "CommunityToolkit.WinUI.Animations": "8.2.251219",
           "CommunityToolkit.WinUI.Controls.Primitives": "8.2.251219",
@@ -19,7 +19,7 @@
           "runtimepack.Microsoft.Windows.SDK.NET.Ref": "10.0.26100.57"
         },
         "runtime": {
-          "PhoneDeck.dll": {}
+          "Mirrly.dll": {}
         }
       },
       "runtimepack.Microsoft.NETCore.App.Runtime.win-x64/10.0.5": {
@@ -1068,7 +1068,7 @@
     }
   },
   "libraries": {
-    "PhoneDeck/1.0.0": {
+    "Mirrly/1.0.0": {
       "type": "project",
       "serviceable": false,
       "sha512": ""

@@ -1,19 +1,19 @@
-PhoneDeck GitHub Release
+Mirrly GitHub Release
 
 How to run:
-1. Open PhoneDeck.bat from this folder.
-2. Keep the runtime folder next to PhoneDeck.bat.
+1. Open Mirrly.bat from this folder.
+2. Keep the runtime folder next to Mirrly.bat.
 3. Do not launch files from inside runtime unless you are debugging.
 
 Folder structure:
-- PhoneDeck.bat
+- Mirrly.bat
   Root launcher for users.
-- runtime\_app\PhoneDeck
+- runtime\_app\Mirrly
   Published self-contained WinUI application.
 - runtime\_bin\scrcpy
-  scrcpy, adb and native runtime files required by PhoneDeck.
+  scrcpy, adb and native runtime files required by Mirrly.
 - runtime\_support
-  PhoneDeck launch scripts, Wi-Fi pairing scripts, qrcodejs and config.
+  Mirrly launch scripts, Wi-Fi pairing scripts, qrcodejs and config.
   Runtime-only WebView2 cache may appear here after launch.
 
 Notes:

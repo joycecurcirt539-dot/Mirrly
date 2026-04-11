@@ -1,0 +1,28 @@
+Mirrly release size report
+
+Clean release folder:
+- _release\Mirrly-GitHubRelease: 132.49 MB
+- runtime\_app\Mirrly: 116.23 MB
+- runtime\_bin: 16.16 MB
+- runtime\_support: 0.1 MB
+
+Compressed GitHub Release asset:
+- _release\\Mirrly-GitHubRelease-win-x64.zip: about 53.4 MB
+
+Current workspace size diagnosis:
+- Full _app\Mirrly folder: about 294.21 MB
+- _app\Mirrly\bin: about 264.36 MB
+- _app\Mirrly\obj: about 23.03 MB
+
+Recommended future .gitignore candidates:
+- _app/Mirrly/bin/
+- _app/Mirrly/obj/
+- _app/Mirrly/build-diag.log
+- _release/
+- _support/wifi-debug/state/
+- **/*.WebView2/
+- runtime/_support/webview2-user-data/
+
+Notes:
+- _bin/scrcpy is required for the portable release because it contains scrcpy and adb.
+- If the source repository should stay small, keep _bin out of git and ship it only in GitHub Release assets.

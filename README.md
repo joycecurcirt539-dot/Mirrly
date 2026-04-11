@@ -1,30 +1,30 @@
-# PhoneDeck
+# Mirrly
 
-PhoneDeck — это готовая Windows-оболочка для [scrcpy](https://scrcpy.dev/). Приложение упрощает запуск трансляции Android-устройства на ПК: не нужно помнить команды `adb` и `scrcpy`, все основные действия вынесены в удобный интерфейс WinUI.
+Mirrly — это готовая Windows-оболочка для [scrcpy](https://scrcpy.dev/). Приложение упрощает запуск трансляции Android-устройства на ПК: не нужно помнить команды `adb` и `scrcpy`, все основные действия вынесены в удобный интерфейс WinUI.
 
 Этот репозиторий оформлен как пользовательский дистрибутив. Здесь лежит уже готовая portable-версия приложения: папка с полностью рабочим релизом и zip-архив для быстрой загрузки.
 
 ## Авторы и благодарности
 
-PhoneDeck опирается на upstream-проект scrcpy.
+Mirrly опирается на upstream-проект scrcpy.
 
 - Прошлый разработчик / upstream-основа: [scrcpy](https://scrcpy.dev/)
 - GitHub upstream-проекта: [Genymobile/scrcpy](https://github.com/Genymobile/scrcpy)
-- Текущий разработчик этой сборки PhoneDeck: [joycecurcirt539-dot](https://github.com/joycecurcirt539-dot)
+- Текущий разработчик этой сборки Mirrly: [joycecurcirt539-dot](https://github.com/joycecurcirt539-dot)
 
-PhoneDeck не является официальным приложением scrcpy. Это отдельная desktop-оболочка, которая упаковывает и автоматизирует работу со `scrcpy`, `adb`, Wi‑Fi Debugging и пользовательскими профилями запуска.
+Mirrly не является официальным приложением scrcpy. Это отдельная desktop-оболочка, которая упаковывает и автоматизирует работу со `scrcpy`, `adb`, Wi‑Fi Debugging и пользовательскими профилями запуска.
 
 ## Что лежит в репозитории
 
 В корне репозитория находятся только готовые файлы для пользователей:
 
-- `PhoneDeck-GitHubRelease/` — полностью рабочая portable-папка приложения
-- `PhoneDeck-GitHubRelease-win-x64.zip` — тот же релиз в zip-архиве
+- `Mirrly-GitHubRelease/` — полностью рабочая portable-папка приложения
+- `Mirrly-GitHubRelease-win-x64.zip` — тот же релиз в zip-архиве
 - `README.md` — инструкция на русском языке
 
 Если тебе нужно просто пользоваться приложением, исходники для этого не нужны.
 
-## Что умеет PhoneDeck
+## Что умеет Mirrly
 
 - Показывает Android-устройства, подключенные по USB.
 - Работает с беспроводочной отладкой Android по Wi‑Fi.
@@ -61,28 +61,28 @@ PhoneDeck не является официальным приложением sc
 
 Рекомендуемый вариант:
 
-1. Открой страницу [Releases](https://github.com/joycecurcirt539-dot/PhoneDeck/releases).
-2. Скачай `PhoneDeck-GitHubRelease-win-x64.zip`.
-3. Распакуй архив в обычную папку, например `C:\Apps\PhoneDeck`.
-4. Запусти `PhoneDeck.bat` из корня распакованной папки.
-5. Не выноси `PhoneDeck.exe` отдельно из `runtime`, приложению нужны соседние файлы WinUI, `adb`, `scrcpy`, скрипты и конфиги.
+1. Открой страницу [Releases](https://github.com/joycecurcirt539-dot/Mirrly/releases).
+2. Скачай `Mirrly-GitHubRelease-win-x64.zip`.
+3. Распакуй архив в обычную папку, например `C:\Apps\Mirrly`.
+4. Запусти `Mirrly.bat` из корня распакованной папки.
+5. Не выноси `Mirrly.exe` отдельно из `runtime`, приложению нужны соседние файлы WinUI, `adb`, `scrcpy`, скрипты и конфиги.
 
-Альтернативно можно скачать прямо папку `PhoneDeck-GitHubRelease` из репозитория, но обычным пользователям удобнее пользоваться именно архивом из релизов.
+Альтернативно можно скачать прямо папку `Mirrly-GitHubRelease` из репозитория, но обычным пользователям удобнее пользоваться именно архивом из релизов.
 
 ## Структура portable-версии
 
 ```text
-PhoneDeck-GitHubRelease/
-  PhoneDeck.bat
+Mirrly-GitHubRelease/
+  Mirrly.bat
   README.txt
   SIZE-REPORT.txt
   runtime/
     _app/
-      PhoneDeck/
-        PhoneDeck.exe
+      Mirrly/
+        Mirrly.exe
         App.xbf
         MainWindow.xbf
-        PhoneDeck.pri
+        Mirrly.pri
         Pages/
         Assets/
         *.dll
@@ -98,7 +98,7 @@ PhoneDeck-GitHubRelease/
       wifi-debug/
 ```
 
-`PhoneDeck.bat` — это основной пользовательский лаунчер. Он запускает приложение из правильной рабочей директории и не дает временным данным WebView2 смешиваться с основными файлами приложения.
+`Mirrly.bat` — это основной пользовательский лаунчер. Он запускает приложение из правильной рабочей директории и не дает временным данным WebView2 смешиваться с основными файлами приложения.
 
 ## Быстрый старт: подключение по USB
 
@@ -109,7 +109,7 @@ PhoneDeck-GitHubRelease/
 3. Включи `USB debugging`.
 4. Подключи телефон к ПК по кабелю.
 5. Подтверди RSA-запрос на экране телефона.
-6. Запусти `PhoneDeck.bat`.
+6. Запусти `Mirrly.bat`.
 7. Открой вкладку `USB Хаб`.
 8. При необходимости нажми обновление списка.
 9. Выбери устройство.
@@ -125,9 +125,9 @@ PhoneDeck-GitHubRelease/
 2. На телефоне включи `Параметры разработчика`.
 3. Открой `Wireless debugging`.
 4. Выбери режим связывания по QR-коду.
-5. Запусти `PhoneDeck.bat`.
+5. Запусти `Mirrly.bat`.
 6. Открой вкладку `Wi‑Fi Хаб`.
-7. Сканируй QR-код, который показывает PhoneDeck.
+7. Сканируй QR-код, который показывает Mirrly.
 8. Дождись связывания устройства и подключения `adb`.
 9. После появления устройства запусти Wi‑Fi-сессию.
 
@@ -143,7 +143,7 @@ PhoneDeck-GitHubRelease/
 4. В приложении укажи `IP:port` для pairing.
 5. Введи pairing code с телефона.
 6. Нажми кнопку связывания.
-7. Подожди, пока PhoneDeck выполнит pairing и подключит основной Wi‑Fi debug endpoint.
+7. Подожди, пока Mirrly выполнит pairing и подключит основной Wi‑Fi debug endpoint.
 8. После появления устройства запусти профиль.
 
 ## Основные вкладки приложения
@@ -217,7 +217,7 @@ runtime/_support/config/scrcpy-settings.ini
 
 ### Если приложение пишет, что не может найти `MainWindow.xaml`
 
-Нужно использовать целую релизную папку или целый zip-архив после полной распаковки. Нельзя запускать только один `PhoneDeck.exe`, потому что рядом должны лежать `.xbf`, `.pri`, `Pages`, `Assets` и runtime-библиотеки.
+Нужно использовать целую релизную папку или целый zip-архив после полной распаковки. Нельзя запускать только один `Mirrly.exe`, потому что рядом должны лежать `.xbf`, `.pri`, `Pages`, `Assets` и runtime-библиотеки.
 
 ### Если USB-устройство не видно
 
@@ -250,4 +250,4 @@ ADB может показывать один и тот же физический
 
 ## Статус проекта
 
-PhoneDeck — portable Windows-оболочка вокруг `scrcpy` с готовым релизом и русской инструкцией по запуску.
+Mirrly — portable Windows-оболочка вокруг `scrcpy` с готовым релизом и русской инструкцией по запуску.

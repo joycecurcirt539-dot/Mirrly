@@ -1,0 +1,36 @@
+# Build outputs
+_app/PhoneDeck/bin/
+_app/PhoneDeck/obj/
+**/bin/
+**/obj/
+
+# Release artifacts
+_release/
+*.zip
+*.7z
+*.rar
+
+# Local runtime state
+_support/wifi-debug/state/*
+!_support/wifi-debug/state/.gitkeep
+**/*.WebView2/
+**/EBWebView/
+runtime/_support/webview2-user-data/
+
+# Logs and diagnostics
+*.log
+_app/PhoneDeck/build-diag.log
+
+# User/editor files
+.vs/
+.vscode/
+*.user
+*.suo
+*.tmp
+*.bak
+Thumbs.db
+Desktop.ini
+
+# Publish leftovers
+publish/
+*.nupkg

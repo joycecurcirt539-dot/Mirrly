@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "PhoneDeck (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "PhoneDeck (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}

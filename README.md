@@ -43,6 +43,10 @@ PhoneDeck не является официальным приложением sc
 | Настройки | Логи ошибок |
 | ![Настройки](screenshots/settings.png) | ![Логи ошибок](screenshots/logs.png) |
 
+Скрин экрана телефона:
+
+![Экран телефона](screenshots/phone-screen.png)
+
 ## Системные требования
 
 - Windows 10 или Windows 11 `x64`

@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "Mirrly (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "Mirrly (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}

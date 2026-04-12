@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Window
+    x:Class="Mirrly.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    Title="Mirrly"
+    mc:Ignorable="d">
+
+    <Window.SystemBackdrop>
+        <MicaBackdrop Kind="BaseAlt" />
+    </Window.SystemBackdrop>
+
+    <Grid>
+        <NavigationView
+            x:Name="RootNavigationView"
+            IsBackButtonVisible="Collapsed"
+            IsSettingsVisible="False"
+            PaneDisplayMode="LeftCompact"
+            SelectionChanged="RootNavigationView_SelectionChanged">
+
+            <NavigationView.Header>
+                <Grid Height="48" />
+            </NavigationView.Header>
+
+            <NavigationView.MenuItems>
+                <NavigationViewItem
+                    x:Name="DashboardItem"
+                    Content="USB Хаб"
+                    Tag="dashboard">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE88E;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem
+                    x:Name="WifiItem"
+                    Content="Wi‑Fi Хаб"
+                    Tag="wifi">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE909;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem
+                    Content="Настройки"
+                    Tag="settings">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE713;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem
+                    Content="Поддержать автора"
+                    Tag="support">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xEB52;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem
+                    Content="Логи"
+                    Tag="logs">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE9D9;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+            </NavigationView.MenuItems>
+
+            <Frame x:Name="RootFrame" />
+        </NavigationView>
+
+        <!-- Custom TitleBar area for hit testing -->
+        <Grid
+            VerticalAlignment="Top"
+            Height="48"
+            Background="Transparent">
+            <Border
+                x:Name="AppTitleBar"
+                Background="Transparent"
+                IsHitTestVisible="True" />
+
+            <Grid
+                x:Name="TitleBarContent"
+                ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <Border
+                    x:Name="TitleBarNotificationHost"
+                    Grid.Column="1"
+                    MinWidth="240"
+                    MaxWidth="620"
+                    Height="34"
+                    Padding="12,0,4,0"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Center"
+                    Background="#221F1E"
+                    BorderBrush="#3A3530"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Visibility="Collapsed">
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <FontIcon
+                            x:Name="TitleBarNotificationIcon"
+                            Glyph="&#xE946;"
+                            FontSize="12"
+                            VerticalAlignment="Center"
+                            Foreground="{StaticResource DeviceConnectBrush}" />
+
+                        <TextBlock
+                            x:Name="TitleBarNotificationText"
+                            Grid.Column="1"
+                            VerticalAlignment="Center"
+                            FontSize="12"
+                            TextTrimming="CharacterEllipsis"
+                            Foreground="#F3EFE6" />
+
+                        <Button
+                            Grid.Column="2"
+                            Width="28"
+                            Height="28"
+                            Padding="0"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Click="DismissTitleBarNotificationButton_Click"
+                            ToolTipService.ToolTip="Скрыть уведомление">
+                            <FontIcon Glyph="&#xE711;" FontSize="10" />
+                        </Button>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>

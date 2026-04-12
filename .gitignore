@@ -1,15 +1,16 @@
-# Release-only repository layout
-/_app/
+# Source-first repository layout
 /_bin/
-/_support/
-/docs/
-/Mirrly.bat
-/THIRD_PARTY_NOTICES.md
 /_release/
 
-# Track only the published archive in the root
+# Build outputs
+_app/**/bin/
+_app/**/obj/
+_app/**/publish/
+
+# Release artifacts
+/Mirrly-GitHubRelease/
+/Mirrly-GitHubRelease-win-x64.zip
 *.zip
-!Mirrly-GitHubRelease-win-x64.zip
 *.7z
 *.rar
 

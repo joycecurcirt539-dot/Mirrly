@@ -1,87 +1,109 @@
 # Mirrly
 
-> Mirrly is a portable Windows desktop app for Android screen mirroring, Android remote control, wireless ADB pairing and scrcpy-based streaming.
+> Mirrly 2.0 — это portable Windows-приложение для трансляции и управления Android-устройством на ПК через USB и Wi-Fi, с QR pairing, встроенным preview, профилями качества и собственной продуктовой оболочкой.
 
-Mirrly is a product-first Windows application for streaming and controlling Android devices through a polished desktop UX instead of manual `adb` and `scrcpy` commands.
+Mirrly больше не выглядит как ранняя оболочка над `scrcpy`. Текущий публичный образ проекта — это уже полноценная продуктовая витрина desktop-приложения, которое можно скачать, распаковать и использовать без ручной возни с командами `adb` и `scrcpy`.
 
-This public repository is used as a **product page and download channel**.
-Active development now stays private. Public updates here focus on:
+## Что Такое Mirrly
 
-- product presentation
-- screenshots
-- release notes
-- downloadable portable builds
+Mirrly — это Windows desktop app для:
 
-## Why Mirrly
+- Android screen mirroring на ПК
+- Android remote control workflow
+- подключения по USB
+- Wireless ADB / ADB over Wi-Fi
+- QR pairing и pairing code
+- low-latency сценариев
+- пользовательского portable-формата без классического инсталлятора
 
-- Portable distribution: download, unzip, run.
-- USB and Wi-Fi workflows in one app.
-- QR pairing and pairing-code onboarding.
-- Native Mirrly runtime for the main streaming path.
-- Built-in live preview inside the application.
-- Product profiles for everyday use, quality, and low-latency use cases.
-- Logs and diagnostics for real troubleshooting instead of guesswork.
+Если коротко, то Mirrly 2.0 — это уже не “технический билд для своих”, а продуктовый релизный слой с понятным интерфейсом, стабильной portable-структурой и визуально оформленным UX.
 
-## Highlights
+## Что Есть В Версии 2.0
 
-- Android screen mirroring for Windows
-- Android remote control desktop workflow
-- Wireless ADB and ADB over Wi-Fi
-- QR pairing and manual pairing code support
-- Embedded phone preview and detached phone window
-- `Balance`, `Max Quality`, and `Low Latency` profiles
-- Diagnostics matrix and launch journal
-- Portable release packaging for Windows 10/11 x64
+- единый portable-релиз для Windows 10/11 x64
+- основной хаб устройства с профилями запуска
+- встроенный live preview телефона внутри приложения
+- отдельное окно телефона
+- Wi-Fi Hub с QR pairing и pairing code flow
+- Devices / Inventory экран для разбора подключений
+- Settings с профилями и расширенными настройками
+- Logs с нормальной витриной ошибок
+- Diagnostics с matrix-проверками и живой превью-панелью
+- продуктовые профили `Баланс`, `Максимальное качество`, `Низкая задержка`
+- Mirrly-owned native runtime в основном пользовательском пути
 
-## Screenshots
+## Почему Mirrly 2.0 Сильнее Старых Сборок
 
-| Hub | Hub With Live Preview |
+- Проект вырос из раннего билда в полноценную продуктовую упаковку.
+- Интерфейс стал заметно взрослее и чище.
+- Витрина теперь показывает реальные продуктовые сценарии, а не только “как вообще это запустить”.
+- Появилось больше экранов, больше диагностического контекста и больше ощущения законченного desktop-продукта.
+- Release-логика стала понятнее: скачать zip, распаковать, запустить.
+
+## Скриншоты
+
+| Хаб | Хаб С Живым Preview |
 | --- | --- |
 | ![Hub](screenshots/hub-overview.png) | ![Hub With Live Preview](screenshots/hub-live-preview.png) |
-| Wi-Fi Hub | Devices |
+| Wi-Fi Хаб | Устройства |
 | ![Wi-Fi Hub](screenshots/wifi-hub.png) | ![Devices](screenshots/devices.png) |
-| Settings | Diagnostics |
+| Настройки | Диагностика |
 | ![Settings](screenshots/settings.png) | ![Diagnostics](screenshots/diagnostics.png) |
-| Logs | Detached Phone Preview |
+| Логи | Окно Телефона |
 | ![Logs](screenshots/logs.png) | ![Phone Screen](screenshots/phone-screen.png) |
 
-## Download
+## Скачать
 
-Download the latest portable build from the repository `Releases` page.
+Актуальный portable-релиз лежит во вкладке `Releases`.
 
-Expected release asset:
+Основной файл:
 
 - `Mirrly-Portable-win-x64.zip`
 
-## What The Public Repository Contains
+## Временный Статус Исходного Кода
 
-This public repository should only contain:
+Исходный код Mirrly **временно закрыт**.
 
-- `README.md`
-- screenshot assets
-- user-facing release notes
-- third-party notices
+Это сделано не потому, что проект “заброшен” или “спрятан навсегда”, а потому что текущий этап — это переход между старой публичной кодовой структурой и новой внутренней архитектурой продукта.
 
-It should not be used to publish the current private source tree.
+Причины временного закрытия:
 
-## System Requirements
+- внутренняя структура разработки сейчас активно перестраивается;
+- идёт отделение продуктовой витрины от реальной dev-среды;
+- кодовая база ещё проходит дооформление, очистку и подготовку к более аккуратному публичному виду;
+- часть внутренних материалов пока слишком сырая, техническая и не предназначена для публичной выкладки в таком состоянии.
 
-- Windows 10 or Windows 11 `x64`
-- Android 11 or newer
-- USB cable for wired mode
-- shared local network for Wi-Fi mode
+Когда структура будет приведена в более чистый и стабильный вид, исходный код может быть открыт снова уже в нормальном, подготовленном формате.
 
-## Search Terms
+## Что Публично Есть В Этом Репозитории
 
-`android screen mirroring`, `android remote control windows`, `wireless adb`, `adb over wifi`, `qr pairing`, `phone screen on pc`, `scrcpy gui`, `portable windows app`, `low latency screen mirroring`, `android streaming`, `windows mirroring tool`.
+Этот репозиторий теперь используется как:
 
-## Credits
+- продуктовая страница Mirrly
+- место для скриншотов
+- канал публикации релизов
+- публичная витрина проекта
 
-Mirrly builds on a strong upstream foundation:
+Активная разработка при этом временно остаётся вне публичной кодовой части.
+
+## Системные Требования
+
+- Windows 10 или Windows 11 `x64`
+- Android 11 или новее
+- USB-кабель для проводного режима
+- общая локальная сеть для Wi-Fi режима
+
+## Поисковые Ключи
+
+`android screen mirroring`, `android remote control windows`, `wireless adb`, `adb over wifi`, `qr pairing`, `phone screen on pc`, `scrcpy gui`, `portable windows app`, `low latency screen mirroring`, `android streaming`, `windows mirroring tool`
+
+## Благодарности
+
+Mirrly опирается на сильную upstream-основу:
 
 - [scrcpy](https://scrcpy.dev/)
 - [Genymobile/scrcpy](https://github.com/Genymobile/scrcpy)
 
-Current Mirrly author:
+Текущий автор Mirrly:
 
 - [joycecurcirt539-dot](https://github.com/joycecurcirt539-dot)

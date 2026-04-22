@@ -1,253 +1,87 @@
 # Mirrly
 
-Mirrly — это готовая Windows-оболочка для [scrcpy](https://scrcpy.dev/). Приложение упрощает запуск трансляции Android-устройства на ПК: не нужно помнить команды `adb` и `scrcpy`, все основные действия вынесены в удобный интерфейс WinUI.
+> Mirrly is a portable Windows desktop app for Android screen mirroring, Android remote control, wireless ADB pairing and scrcpy-based streaming.
 
-Этот репозиторий оформлен как пользовательский дистрибутив. Здесь лежит уже готовая portable-версия приложения: папка с полностью рабочим релизом и zip-архив для быстрой загрузки.
+Mirrly is a product-first Windows application for streaming and controlling Android devices through a polished desktop UX instead of manual `adb` and `scrcpy` commands.
 
-## Авторы и благодарности
+This public repository is used as a **product page and download channel**.
+Active development now stays private. Public updates here focus on:
 
-Mirrly опирается на upstream-проект scrcpy.
+- product presentation
+- screenshots
+- release notes
+- downloadable portable builds
 
-- Прошлый разработчик / upstream-основа: [scrcpy](https://scrcpy.dev/)
-- GitHub upstream-проекта: [Genymobile/scrcpy](https://github.com/Genymobile/scrcpy)
-- Текущий разработчик этой сборки Mirrly: [joycecurcirt539-dot](https://github.com/joycecurcirt539-dot)
+## Why Mirrly
 
-Mirrly не является официальным приложением scrcpy. Это отдельная desktop-оболочка, которая упаковывает и автоматизирует работу со `scrcpy`, `adb`, Wi‑Fi Debugging и пользовательскими профилями запуска.
+- Portable distribution: download, unzip, run.
+- USB and Wi-Fi workflows in one app.
+- QR pairing and pairing-code onboarding.
+- Native Mirrly runtime for the main streaming path.
+- Built-in live preview inside the application.
+- Product profiles for everyday use, quality, and low-latency use cases.
+- Logs and diagnostics for real troubleshooting instead of guesswork.
 
-## Что лежит в репозитории
+## Highlights
 
-В корне репозитория находятся только готовые файлы для пользователей:
+- Android screen mirroring for Windows
+- Android remote control desktop workflow
+- Wireless ADB and ADB over Wi-Fi
+- QR pairing and manual pairing code support
+- Embedded phone preview and detached phone window
+- `Balance`, `Max Quality`, and `Low Latency` profiles
+- Diagnostics matrix and launch journal
+- Portable release packaging for Windows 10/11 x64
 
-- `Mirrly-GitHubRelease/` — полностью рабочая portable-папка приложения
-- `Mirrly-GitHubRelease-win-x64.zip` — тот же релиз в zip-архиве
-- `README.md` — инструкция на русском языке
+## Screenshots
 
-Если тебе нужно просто пользоваться приложением, исходники для этого не нужны.
-
-## Что умеет Mirrly
-
-- Показывает Android-устройства, подключенные по USB.
-- Работает с беспроводочной отладкой Android по Wi‑Fi.
-- Позволяет связать телефон через QR-код прямо из приложения.
-- Поддерживает ручное связывание по `IP:port` и pairing code.
-- Запускает обычную трансляцию экрана через scrcpy.
-- Запускает низколатентный профиль для игр и быстрого отклика.
-- Запускает скрытый/фоновый профиль.
-- Дает настраивать scrcpy через интерфейс, а не через ручные команды.
-
-## Скриншоты
-
-| USB Хаб | Wi‑Fi Хаб |
+| Hub | Hub With Live Preview |
 | --- | --- |
-| ![USB Хаб](screenshots/usb-hub.png) | ![Wi‑Fi Хаб](screenshots/wifi-hub.png) |
-| Настройки | Логи ошибок |
-| ![Настройки](screenshots/settings.png) | ![Логи ошибок](screenshots/logs.png) |
+| ![Hub](screenshots/hub-overview.png) | ![Hub With Live Preview](screenshots/hub-live-preview.png) |
+| Wi-Fi Hub | Devices |
+| ![Wi-Fi Hub](screenshots/wifi-hub.png) | ![Devices](screenshots/devices.png) |
+| Settings | Diagnostics |
+| ![Settings](screenshots/settings.png) | ![Diagnostics](screenshots/diagnostics.png) |
+| Logs | Detached Phone Preview |
+| ![Logs](screenshots/logs.png) | ![Phone Screen](screenshots/phone-screen.png) |
 
-Скрин экрана телефона:
+## Download
 
-![Экран телефона](screenshots/phone-screen.png)
+Download the latest portable build from the repository `Releases` page.
 
-## Системные требования
+Expected release asset:
 
-- Windows 10 или Windows 11 `x64`
-- Android-устройство с Android 11 или новее
-- USB-кабель для проводного режима
-- Общая локальная сеть для режима Wi‑Fi
-- Microsoft Edge WebView2 Runtime
+- `Mirrly-Portable-win-x64.zip`
 
-На большинстве современных систем Windows WebView2 уже установлен.
+## What The Public Repository Contains
 
-## Как скачать и запустить
+This public repository should only contain:
 
-Рекомендуемый вариант:
+- `README.md`
+- screenshot assets
+- user-facing release notes
+- third-party notices
 
-1. Открой страницу [Releases](https://github.com/joycecurcirt539-dot/Mirrly/releases).
-2. Скачай `Mirrly-GitHubRelease-win-x64.zip`.
-3. Распакуй архив в обычную папку, например `C:\Apps\Mirrly`.
-4. Запусти `Mirrly.bat` из корня распакованной папки.
-5. Не выноси `Mirrly.exe` отдельно из `runtime`, приложению нужны соседние файлы WinUI, `adb`, `scrcpy`, скрипты и конфиги.
+It should not be used to publish the current private source tree.
 
-Альтернативно можно скачать прямо папку `Mirrly-GitHubRelease` из репозитория, но обычным пользователям удобнее пользоваться именно архивом из релизов.
+## System Requirements
 
-## Структура portable-версии
+- Windows 10 or Windows 11 `x64`
+- Android 11 or newer
+- USB cable for wired mode
+- shared local network for Wi-Fi mode
 
-```text
-Mirrly-GitHubRelease/
-  Mirrly.bat
-  README.txt
-  SIZE-REPORT.txt
-  runtime/
-    _app/
-      Mirrly/
-        Mirrly.exe
-        App.xbf
-        MainWindow.xbf
-        Mirrly.pri
-        Pages/
-        Assets/
-        *.dll
-    _bin/
-      scrcpy/
-        scrcpy.exe
-        adb.exe
-        scrcpy-server
-        *.dll
-    _support/
-      config/
-      launchers/
-      wifi-debug/
-```
+## Search Terms
 
-`Mirrly.bat` — это основной пользовательский лаунчер. Он запускает приложение из правильной рабочей директории и не дает временным данным WebView2 смешиваться с основными файлами приложения.
+`android screen mirroring`, `android remote control windows`, `wireless adb`, `adb over wifi`, `qr pairing`, `phone screen on pc`, `scrcpy gui`, `portable windows app`, `low latency screen mirroring`, `android streaming`, `windows mirroring tool`.
 
-## Быстрый старт: подключение по USB
+## Credits
 
-Это самый простой и стабильный вариант подключения.
+Mirrly builds on a strong upstream foundation:
 
-1. На телефоне открой `Настройки`.
-2. Включи `Параметры разработчика`.
-3. Включи `USB debugging`.
-4. Подключи телефон к ПК по кабелю.
-5. Подтверди RSA-запрос на экране телефона.
-6. Запусти `Mirrly.bat`.
-7. Открой вкладку `USB Хаб`.
-8. При необходимости нажми обновление списка.
-9. Выбери устройство.
-10. Нажми запуск трансляции.
+- [scrcpy](https://scrcpy.dev/)
+- [Genymobile/scrcpy](https://github.com/Genymobile/scrcpy)
 
-Если подключено несколько устройств, обязательно выбери нужное перед стартом сессии.
+Current Mirrly author:
 
-## Быстрый старт: подключение по Wi‑Fi через QR
-
-Этот вариант удобен, если не хочется использовать кабель.
-
-1. Убедись, что телефон и ПК находятся в одной локальной сети.
-2. На телефоне включи `Параметры разработчика`.
-3. Открой `Wireless debugging`.
-4. Выбери режим связывания по QR-коду.
-5. Запусти `Mirrly.bat`.
-6. Открой вкладку `Wi‑Fi Хаб`.
-7. Сканируй QR-код, который показывает Mirrly.
-8. Дождись связывания устройства и подключения `adb`.
-9. После появления устройства запусти Wi‑Fi-сессию.
-
-Если телефон не успел считать код, просто обнови QR и повтори сканирование.
-
-## Быстрый старт: подключение по Wi‑Fi через код
-
-Если QR-вариант неудобен, можно связать устройство вручную.
-
-1. Телефон и ПК должны быть в одной сети.
-2. На телефоне открой `Wireless debugging`.
-3. Выбери связывание по коду.
-4. В приложении укажи `IP:port` для pairing.
-5. Введи pairing code с телефона.
-6. Нажми кнопку связывания.
-7. Подожди, пока Mirrly выполнит pairing и подключит основной Wi‑Fi debug endpoint.
-8. После появления устройства запусти профиль.
-
-## Основные вкладки приложения
-
-### USB Хаб
-
-Основной экран для проводных устройств.
-
-- Показывает список устройств по USB.
-- Позволяет запустить обычную трансляцию.
-- Позволяет запустить low-latency профиль.
-- Позволяет запустить скрытый/фоновый профиль.
-- Позволяет быстро открыть рабочую папку и конфиг.
-
-### Wi‑Fi Хаб
-
-Экран для беспроводочной отладки.
-
-- Показывает QR-код для pairing.
-- Автоматически обновляет и анимирует QR-код.
-- Ищет `mDNS` pairing/connect-сервисы.
-- Позволяет подключаться к найденным устройствам.
-- Поддерживает ручной ввод `IP:port` и pairing code.
-- Позволяет отключать одно или все Wi‑Fi-устройства.
-
-### Настройки
-
-Экран настроек работает с `scrcpy-settings.ini`.
-
-Доступны профили:
-
-- `global`
-- `standard`
-- `hidden`
-- `low-latency`
-- `wifi`
-
-Через интерфейс можно настроить:
-
-- видео и экран
-- аудио
-- ввод и клавиатуру
-- поведение окна
-- дополнительные параметры запуска
-
-### Логи
-
-Эта вкладка показывает только реальные ошибки приложения.
-
-Телеметрия и лишний спам не пишутся. Это сделано специально, чтобы при проблеме можно было быстро увидеть действительно важную ошибку.
-
-Типичные источники ошибок:
-
-- необработанные WinUI-исключения
-- `AppDomain` unhandled exceptions
-- `TaskScheduler` unobserved task exceptions
-- ошибки Wi‑Fi pairing
-- ошибки запуска `adb` и `scrcpy`
-
-## Где лежат настройки
-
-В portable-версии рабочий конфиг находится здесь:
-
-```text
-runtime/_support/config/scrcpy-settings.ini
-```
-
-Именно этот файл меняет приложение при сохранении настроек.
-
-## Что важно знать
-
-### Если приложение пишет, что не может найти `MainWindow.xaml`
-
-Нужно использовать целую релизную папку или целый zip-архив после полной распаковки. Нельзя запускать только один `Mirrly.exe`, потому что рядом должны лежать `.xbf`, `.pri`, `Pages`, `Assets` и runtime-библиотеки.
-
-### Если USB-устройство не видно
-
-- Переподключи кабель.
-- Подтверди RSA-разрешение на телефоне.
-- Проверь, включена ли USB-отладка.
-- Попробуй другой порт или кабель.
-- Обнови список устройств в `USB Хаб`.
-
-### Если не работает Wi‑Fi pairing
-
-- Убедись, что телефон и ПК в одной сети.
-- Временно отключи VPN, если он мешает локальному обнаружению.
-- Держи экран pairing на телефоне открытым во время сканирования.
-- Обнови QR-код и попробуй еще раз.
-- Если QR не помогает, используй pairing code.
-
-### Если устройство отображается дважды
-
-ADB может показывать один и тот же физический телефон через разные сетевые serial, порты и `mDNS`-алиасы. Из-за этого одно и то же устройство может отображаться в списке дважды.
-
-### Если SmartScreen ругается
-
-Для неподписанных portable-приложений Windows это нормальная ситуация. Скачивай архив только из официального репозитория и проверяй, что внутри структура совпадает с этим README.
-
-## Поддержать автора
-
-- GitHub: [joycecurcirt539-dot](https://github.com/joycecurcirt539-dot)
-- Донат: [daLink](https://dalink.to/cartneyzix)
-
-## Статус проекта
-
-Mirrly — portable Windows-оболочка вокруг `scrcpy` с готовым релизом и русской инструкцией по запуску.
+- [joycecurcirt539-dot](https://github.com/joycecurcirt539-dot)

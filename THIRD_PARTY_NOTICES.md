@@ -1,29 +1,14 @@
 # Third-Party Notices
 
-Mirrly is a desktop shell and workflow layer around existing Android mirroring/debugging tools. This file records the important upstream projects used by the app.
+Mirrly is built on top of upstream third-party software and related runtime components.
 
-## scrcpy
+## Upstream Foundation
 
-- Website: <https://scrcpy.dev/>
-- GitHub: <https://github.com/Genymobile/scrcpy>
-- Bundled version: `scrcpy 3.3.3`
-- Role in Mirrly: Android screen/audio mirroring engine.
+- `scrcpy`
+- Project site: https://scrcpy.dev/
+- Source repository: https://github.com/Genymobile/scrcpy
 
-Mirrly is not an official scrcpy project. The upstream scrcpy project and maintainers deserve credit for the core mirroring technology that Mirrly launches and configures.
+## Notice
 
-## Android Debug Bridge
-
-- Bundled version: `Android Debug Bridge 1.0.41`, platform-tools `36.0.0-13206524`
-- Role in Mirrly: USB/Wi-Fi device discovery, pairing and connection.
-
-## qrcodejs
-
-- Bundled path: `_support/wifi-debug/qrcodejs/`
-- License file: `_support/wifi-debug/qrcodejs/LICENSE`
-- Role in Mirrly: QR code rendering for Android wireless debugging pairing.
-
-## Current Mirrly Build
-
-- Current developer: <https://github.com/joycecurcirt539-dot>
-- Telegram: <https://t.me/WhyOKyHb>
-- Support: <https://dalink.to/cartneyzix>
+This public repository acts as a product showcase and release channel.
+Active Mirrly development source code is not published here anymore, but upstream attribution remains intentionally visible.

@@ -1,40 +1,5 @@
-# Source-first repository layout
-/_bin/
-/_release/
-
-# Build outputs
-_app/**/bin/
-_app/**/obj/
-_app/**/publish/
-
-# Release artifacts
-/Mirrly-GitHubRelease/
-/Mirrly-GitHubRelease-win-x64.zip
-*.zip
-*.7z
-*.rar
-
-# Local runtime state
-_support/wifi-debug/state/*
-!_support/wifi-debug/state/.gitkeep
-**/*.WebView2/
-**/EBWebView/
-runtime/_support/webview2-user-data/
-
-# Logs and diagnostics
-*.log
-_app/Mirrly/build-diag.log
-
-# User/editor files
-.vs/
-.vscode/
-*.user
-*.suo
-*.tmp
-*.bak
+.DS_Store
 Thumbs.db
 Desktop.ini
-
-# Publish leftovers
-publish/
-*.nupkg
+.vscode/
+.vs/

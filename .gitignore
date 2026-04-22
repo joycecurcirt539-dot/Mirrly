@@ -1,5 +1,62 @@
-.DS_Store
+# Repository layout
+/_dev/_bin/
+/_release/
+/_tmp/
+/.dotnet/
+/.dotnet-cli-home/
+
+# Build outputs
+/_dev/**/bin/
+/_dev/**/obj/
+/_dev/**/publish/
+/_dev/_native/**/*.dll
+/_dev/_native/**/build/
+/_dev/_native/scrcpy-engine/
+
+# Release artifacts
+*.zip
+*.7z
+*.rar
+
+# Local runtime state
+/_dev/_support/wifi-debug/state/*
+!/_dev/_support/wifi-debug/state/.gitkeep
+/_dev/_support/captures/*
+!/_dev/_support/captures/.gitkeep
+**/*.WebView2/
+**/EBWebView/
+runtime/_support/webview2-user-data/
+Mirrly Runtime/
+
+# Logs and diagnostics
+*.log
+/_dev/_app/Mirrly/build-diag.log
+
+# User/editor files
+.vs/
+.vscode/
+*.user
+*.suo
+*.tmp
+*.bak
 Thumbs.db
 Desktop.ini
-.vscode/
-.vs/
+
+# Publish leftovers
+publish/
+*.nupkg
+/_dev/_app/Mirrly/bin/
+/_dev/_app/Mirrly/obj/
+/_dev/_app/Mirrly/publish/
+/Assets/
+/Pages/
+/runtimes/
+/App.xbf
+/MainWindow.xbf
+/*.dll
+/*.exe
+/*.pdb
+/*.pri
+/*.deps.json
+/*.runtimeconfig.json
+/THIRD_PARTY_NOTICES.md

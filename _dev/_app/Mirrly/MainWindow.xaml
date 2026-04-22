@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Window
+    x:Class="Mirrly.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    Title="Mirrly"
+    mc:Ignorable="d">
+
+    <Window.SystemBackdrop>
+        <MicaBackdrop Kind="BaseAlt" />
+    </Window.SystemBackdrop>
+
+    <Grid>
+        <NavigationView
+            x:Name="RootNavigationView"
+            IsBackButtonVisible="Collapsed"
+            IsSettingsVisible="False"
+            IsPaneToggleButtonVisible="False"
+            CompactPaneLength="64"
+            PaneDisplayMode="LeftCompact"
+            ItemInvoked="RootNavigationView_ItemInvoked"
+            SelectionChanged="RootNavigationView_SelectionChanged">
+
+            <NavigationView.MenuItems>
+                <NavigationViewItem
+                    x:Name="PaneToggleItem"
+                    Content="Mirrly"
+                    Tag="paneToggle"
+                    Margin="0,8,0,8"
+                    SelectsOnInvoked="False"
+                    ToolTipService.ToolTip="Развернуть или свернуть меню">
+                    <NavigationViewItem.Icon>
+                        <ImageIcon
+                            Width="30"
+                            Height="30"
+                            Source="ms-appx:///Assets/SidebarLogoNav.png" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem
+                    x:Name="DashboardItem"
+                    Content="Хаб"
+                    Tag="dashboard">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE768;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem
+                    x:Name="WifiItem"
+                    Content="Wi‑Fi Хаб"
+                    Tag="wifi">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE701;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem
+                    Content="Устройства"
+                    Tag="devices">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE8EA;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem
+                    Content="Настройки"
+                    Tag="settings">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE713;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem
+                    Content="Логи"
+                    Tag="logs">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE9D9;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem
+                    Content="Диагностика"
+                    Tag="diagnostics">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE9D2;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+            </NavigationView.MenuItems>
+
+            <NavigationView.FooterMenuItems>
+                <NavigationViewItem
+                    Content="Поддержать автора"
+                    Tag="support">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xEB52;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+            </NavigationView.FooterMenuItems>
+
+            <Frame x:Name="RootFrame" />
+        </NavigationView>
+
+        <!-- Custom TitleBar area for hit testing -->
+        <Grid
+            VerticalAlignment="Top"
+            Height="48"
+            Background="Transparent">
+            <Border
+                x:Name="AppTitleBar"
+                Margin="320,0,0,0"
+                Background="Transparent"
+                IsHitTestVisible="True" />
+        </Grid>
+    </Grid>
+</Window>

@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mirrly 2.1</title>
+  <meta name="description" content="Mirrly 2.1: portable Windows-приложение для Android screen mirroring, remote control, USB и Wi-Fi Debugging.">
+  <style>
+    :root {
+      --bg: #08111b;
+      --bg-alt: #102033;
+      --panel: rgba(9, 20, 34, 0.86);
+      --line: rgba(146, 175, 206, 0.24);
+      --text: #eff6ff;
+      --muted: #a8bfd8;
+      --accent: #51d0ff;
+      --accent-strong: #ff9f5a;
+      --success: #80f0b0;
+      --shadow: 0 28px 90px rgba(0, 0, 0, 0.38);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "Inter", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(81, 208, 255, 0.24), transparent 28rem),
+        radial-gradient(circle at 85% 10%, rgba(255, 159, 90, 0.18), transparent 22rem),
+        linear-gradient(160deg, var(--bg) 0%, #0b1625 48%, #050b12 100%);
+    }
+
+    a {
+      color: inherit;
+    }
+
+    .wrap {
+      width: min(1120px, calc(100% - 32px));
+      margin: 0 auto;
+    }
+
+    .hero {
+      padding: 56px 0 28px;
+    }
+
+    .hero-card,
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 28px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(14px);
+    }
+
+    .hero-card {
+      padding: 24px;
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 24px;
+      overflow: hidden;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(81, 208, 255, 0.12);
+      color: var(--accent);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 16px 0 14px;
+      font-size: clamp(40px, 8vw, 68px);
+      line-height: 0.94;
+      letter-spacing: -0.05em;
+    }
+
+    .lead {
+      margin: 0 0 20px;
+      max-width: 44rem;
+      color: var(--muted);
+      font-size: 18px;
+      line-height: 1.65;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 48px;
+      padding: 0 18px;
+      border-radius: 14px;
+      text-decoration: none;
+      font-weight: 700;
+      transition: transform 160ms ease, background 160ms ease, border-color 160ms ease;
+    }
+
+    .button:hover {
+      transform: translateY(-1px);
+    }
+
+    .button-primary {
+      background: linear-gradient(135deg, var(--accent) 0%, #2ec4ff 100%);
+      color: #04111d;
+    }
+
+    .button-secondary {
+      border: 1px solid rgba(239, 246, 255, 0.18);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+    }
+
+    .facts {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .fact {
+      padding: 14px 16px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(239, 246, 255, 0.08);
+    }
+
+    .fact strong {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 13px;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .fact span {
+      color: var(--muted);
+      line-height: 1.5;
+      font-size: 14px;
+    }
+
+    .hero-shot {
+      min-height: 100%;
+      border-radius: 22px;
+      overflow: hidden;
+      border: 1px solid rgba(239, 246, 255, 0.1);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
+    }
+
+    .hero-shot img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+      margin: 18px 0;
+    }
+
+    .panel {
+      padding: 22px;
+    }
+
+    .panel h2 {
+      margin: 0 0 12px;
+      font-size: 24px;
+      letter-spacing: -0.03em;
+    }
+
+    .panel p,
+    .panel li {
+      color: var(--muted);
+      line-height: 1.7;
+    }
+
+    .panel ul {
+      margin: 0;
+      padding-left: 18px;
+    }
+
+    .release {
+      border-left: 4px solid var(--accent-strong);
+      padding-left: 16px;
+      margin-top: 12px;
+    }
+
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin: 18px 0 56px;
+    }
+
+    .shot {
+      overflow: hidden;
+      border-radius: 20px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .shot img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      object-fit: cover;
+    }
+
+    .shot span {
+      display: block;
+      padding: 12px 14px 14px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .footer {
+      padding: 0 0 52px;
+      color: #86a2bf;
+      text-align: center;
+      font-size: 14px;
+    }
+
+    .ok {
+      color: var(--success);
+      font-weight: 700;
+    }
+
+    @media (max-width: 960px) {
+      .hero-card,
+      .grid {
+        grid-template-columns: 1fr;
+      }
+
+      .gallery {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 640px) {
+      .hero {
+        padding-top: 20px;
+      }
+
+      .hero-card,
+      .panel {
+        border-radius: 22px;
+      }
+
+      .facts,
+      .gallery {
+        grid-template-columns: 1fr;
+      }
+
+      h1 {
+        font-size: 42px;
+      }
+
+      .lead {
+        font-size: 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="hero">
+      <div class="hero-card">
+        <div>
+          <div class="eyebrow">Mirrly 2.1</div>
+          <h1>Full Source Is Back. Release Is Back. Site Is Back.</h1>
+          <p class="lead">
+            Mirrly 2.1 возвращает проект к нормальному состоянию: полный исходный код снова открыт в репозитории,
+            portable-релиз выкладывается как GitHub Release, а публичная страница живёт в <code>docs/</code> и больше
+            не ломается из-за showcase-only схемы.
+          </p>
+          <div class="actions">
+            <a class="button button-primary" href="https://github.com/joycecurcirt539-dot/Mirrly/releases/tag/v2.1">Скачать Release 2.1</a>
+            <a class="button button-secondary" href="https://github.com/joycecurcirt539-dot/Mirrly">Открыть Репозиторий</a>
+            <a class="button button-secondary" href="https://github.com/joycecurcirt539-dot/Mirrly/tree/main/_dev/_app/Mirrly">WinUI Source</a>
+          </div>
+          <div class="facts">
+            <div class="fact">
+              <strong>Репозиторий</strong>
+              <span>Полный исходный код снова публичен в <code>_dev/</code>.</span>
+            </div>
+            <div class="fact">
+              <strong>Release</strong>
+              <span>Тег и asset публикуются как нормальный GitHub Release <code>v2.1</code>.</span>
+            </div>
+            <div class="fact">
+              <strong>Pages</strong>
+              <span>Сайт обслуживается из <code>main:/docs</code> без смешивания с исходниками.</span>
+            </div>
+          </div>
+        </div>
+        <div class="hero-shot">
+          <img src="./screenshots/hub-live-preview.jpg" alt="Mirrly live preview">
+        </div>
+      </div>
+    </section>
+
+    <section class="grid">
+      <article class="panel">
+        <h2>Что Входит В 2.1</h2>
+        <ul>
+          <li>Полный WinUI-исходник приложения в <code>_dev/_app/Mirrly</code>.</li>
+          <li>Native runtime и engine-слой в <code>_dev/_native/Mirrly.Native</code>.</li>
+          <li>Support-файлы, release notes, validation docs и third-party vendor tree.</li>
+          <li>Portable-архив <code>Mirrly-Portable-win-x64.zip</code> как release asset.</li>
+        </ul>
+      </article>
+      <article class="panel">
+        <h2>Почему Раньше Был 404</h2>
+        <p>
+          GitHub Pages для репозитория не были настроены, поэтому публичный URL проекта вообще не обслуживался.
+          В `2.1` страница вынесена в отдельный каталог <code>docs/</code>, который можно стабильно публиковать через
+          GitHub Pages, не вырезая исходники из основного дерева.
+        </p>
+        <div class="release">
+          <p><span class="ok">Status:</span> Mirrly 2.1 published with full source and dedicated Pages entrypoint.</p>
+        </div>
+      </article>
+      <article class="panel">
+        <h2>Как Скачать</h2>
+        <p>
+          Открой <a href="https://github.com/joycecurcirt539-dot/Mirrly/releases/tag/v2.1">релиз v2.1</a>,
+          скачай <code>Mirrly-Portable-win-x64.zip</code>, распакуй архив и запусти <code>Mirrly.exe</code>.
+        </p>
+      </article>
+      <article class="panel">
+        <h2>Что Пользователь Видит Теперь</h2>
+        <ul>
+          <li>Рабочую страницу проекта вместо пустого `404`.</li>
+          <li>Нормальный README и доступный исходный код в репозитории.</li>
+          <li>Отдельный GitHub Release под `2.1`.</li>
+        </ul>
+      </article>
+    </section>
+
+    <section class="gallery">
+      <div class="shot">
+        <img src="./screenshots/hub-overview.jpg" alt="Hub overview">
+        <span>Основной хаб</span>
+      </div>
+      <div class="shot">
+        <img src="./screenshots/wifi-hub.jpg" alt="Wi-Fi hub">
+        <span>Wi-Fi onboarding</span>
+      </div>
+      <div class="shot">
+        <img src="./screenshots/settings.jpg" alt="Settings">
+        <span>Настройки и профили</span>
+      </div>
+      <div class="shot">
+        <img src="./screenshots/diagnostics.jpg" alt="Diagnostics">
+        <span>Диагностика и валидация</span>
+      </div>
+    </section>
+  </main>
+  <div class="footer wrap">
+    Mirrly 2.1 • GitHub Pages entrypoint • Full-source public repository
+  </div>
+</body>
+</html>

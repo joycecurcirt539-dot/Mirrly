@@ -1,0 +1,22 @@
+#ifndef MIRRLY_SCRCPY_CONFIG_H
+#define MIRRLY_SCRCPY_CONFIG_H
+
+#ifndef _WIN32_WINNT
+#define _WIN32_WINNT 0x0600
+#endif
+
+#ifndef WINVER
+#define WINVER 0x0600
+#endif
+#define _POSIX_C_SOURCE 200809L
+#define _XOPEN_SOURCE 700
+#define _GNU_SOURCE 1
+
+#define SCRCPY_VERSION "3.3.3"
+#define PREFIX "."
+#define PORTABLE 1
+
+#define DEFAULT_LOCAL_PORT_RANGE_FIRST 27183
+#define DEFAULT_LOCAL_PORT_RANGE_LAST 27199
+
+#endif

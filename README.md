@@ -1,149 +1,293 @@
 # Mirrly
 
-> **Mirrly 2.0** — portable Windows-приложение для Android screen mirroring и remote control через USB и Wi-Fi, с QR pairing, встроенным live preview, профилями качества и собственной продуктовой оболочкой.
+> **Mirrly 2.1** — portable Windows-приложение для Android screen mirroring и remote control через USB и Wi-Fi, с QR pairing, live preview, профилями качества и собственным native runtime.
 
-[![Windows 10/11](https://img.shields.io/badge/Windows-10%20%2F%2011-0A63C9?style=for-the-badge)](https://github.com/joycecurcirt539-dot/Mirrly/releases/tag/v2.0)
-[![Android 11+](https://img.shields.io/badge/Android-11%2B-2E8B57?style=for-the-badge)](https://github.com/joycecurcirt539-dot/Mirrly/releases/tag/v2.0)
-[![Portable](https://img.shields.io/badge/Distribution-Portable-111827?style=for-the-badge)](https://github.com/joycecurcirt539-dot/Mirrly/releases/tag/v2.0)
-[![Release 2.0](https://img.shields.io/badge/Release-2.0-B45309?style=for-the-badge)](https://github.com/joycecurcirt539-dot/Mirrly/releases/tag/v2.0)
+Mirrly — это готовая Windows-оболочка для [scrcpy](https://scrcpy.dev/). Приложение упрощает запуск трансляции Android-устройства на ПК: не нужно помнить команды `adb` и `scrcpy`, все основные действия вынесены в удобный интерфейс WinUI.
 
-[Скачать Mirrly 2.0](https://github.com/joycecurcirt539-dot/Mirrly/releases/tag/v2.0) | [Открыть Releases](https://github.com/joycecurcirt539-dot/Mirrly/releases) | [Список изменений 2.0](https://github.com/joycecurcirt539-dot/Mirrly/blob/main/CHANGELOG.md)
+В релизе `2.1` репозиторий снова содержит **полный исходный код**, а публичная страница проекта вынесена в `docs/` для GitHub Pages, чтобы сайт и репозиторий больше не конфликтовали между собой.
 
-![Mirrly 2.0 Hero](screenshots/hub-live-preview.jpg)
+Полезные ссылки:
 
-Mirrly уже не выглядит как ранняя оболочка над `scrcpy`. Текущий публичный образ проекта — это продуктовая витрина desktop-приложения, которое можно скачать, распаковать и использовать без ручной возни с командами `adb` и `scrcpy`.
+- [GitHub Pages](https://joycecurcirt539-dot.github.io/Mirrly/)
+- [Releases](https://github.com/joycecurcirt539-dot/Mirrly/releases)
+- [Исходный код WinUI-приложения](_dev/_app/Mirrly)
+- [Native runtime](_dev/_native/Mirrly.Native)
 
-## Что Такое Mirrly
+Текущий пользовательский формат — portable-папка: скачиваешь архив, распаковываешь его и запускаешь `Mirrly.exe`. Приложение работает через собственный native runtime: `adb`, `scrcpy-server` и `Mirrly.Native.dll`.
 
-Mirrly — это Windows desktop app для:
+В рабочем проекте две понятные зоны:
 
-- Android screen mirroring на ПК
-- Android remote control workflow
-- подключения по USB
-- Wireless ADB / ADB over Wi-Fi
-- QR pairing и pairing code
-- low-latency сценариев
-- portable-формата без классического инсталлятора
+- `_dev/` — все, что относится к разработке: исходники WinUI, встроенные бинарники `adb/scrcpy`, support-файлы, docs и скриншоты.
+- `_release/` — локальная релизная сборка и архив, из которых публикуется GitHub Release.
 
-Если коротко, Mirrly 2.0 — это уже не “технический билд для своих”, а продуктовый релизный слой с понятным интерфейсом, стабильной portable-структурой и визуально оформленным UX.
+Если тебе нужно просто запустить приложение, не лезь в `_dev` — работай только с релизным архивом из GitHub Releases или с `_release/Mirrly-Portable/Mirrly.exe` в локальной рабочей копии.
 
-## Почему Это Уже Не Ранний Билд
+## Что Изменилось В 2.1
 
-- Проект вырос из ранней сборки в полноценную продуктовую упаковку.
-- Интерфейс стал заметно взрослее, чище и лучше подходит для демонстрации.
-- Витрина показывает реальные продуктовые сценарии, а не только “как вообще это запустить”.
-- Появилось больше экранов, больше диагностического контекста и больше ощущения законченного desktop-продукта.
-- Portable flow стал понятнее: скачать zip, распаковать, запустить.
+- публичный репозиторий снова переведён в full-source режим;
+- GitHub Pages вынесены в `docs/`, а не смешиваются с основным деревом проекта;
+- release-only/showcase-only схема убрана;
+- страница проекта снова может одновременно показывать релиз и не скрывать исходники;
+- релиз `2.1` публикуется как нормальный GitHub Release с asset-архивом.
 
-## Что Есть В Версии 2.0
+## Авторы и благодарности
 
-- единый portable-релиз для Windows 10/11 x64
-- основной хаб устройства с профилями запуска
-- встроенный live preview телефона внутри приложения
-- отдельное окно телефона
-- Wi-Fi Hub с QR pairing и pairing code flow
-- Devices / Inventory экран для разбора подключений
-- Settings с профилями и расширенными настройками
-- Logs с нормальной витриной ошибок
-- Diagnostics с matrix-проверками и живой превью-панелью
-- продуктовые профили `Баланс`, `Максимальное качество`, `Низкая задержка`
-- собственный Mirrly runtime в основном пользовательском пути
+Mirrly опирается на upstream-проект scrcpy.
 
-## Сравнение 1.2 И 2.0
+- Прошлый разработчик / upstream-основа: [scrcpy](https://scrcpy.dev/)
+- GitHub upstream-проекта: [Genymobile/scrcpy](https://github.com/Genymobile/scrcpy)
+- Текущий разработчик этой сборки Mirrly: [joycecurcirt539-dot](https://github.com/joycecurcirt539-dot)
 
-| Было в 1.2 | Что есть в 2.0 |
-| --- | --- |
-| Ранний portable-билд | Полноценная продуктовая витрина |
-| Базовый UX | Более зрелый desktop UX |
-| Минимальная подача | Подача уровня готового продукта |
-| USB / Wi-Fi как база | USB, Wi-Fi, QR pairing, pairing code, inventory |
-| Меньше экранов | Hub, Wi-Fi Hub, Devices, Settings, Logs, Diagnostics |
-| Ограниченная наблюдаемость | Логи, диагностика, live preview, отдельное окно телефона |
-| Ранняя GitHub-страница | Showcase-only GitHub с релизами и скриншотами |
+Mirrly не является официальным приложением scrcpy. Это отдельная desktop-оболочка, которая упаковывает и автоматизирует работу со `scrcpy`, `adb`, Wi‑Fi Debugging и пользовательскими профилями запуска.
 
-## Почему Mirrly Может Быть Нужен
+## Как устроен проект
 
-- для Android screen mirroring на Windows без ручной командной рутины
-- для remote control и повседневной работы с телефоном на ПК
-- для демонстраций, презентаций и записи сценариев
-- для QA, тестирования и debugging-сессий
-- для low-latency и high-responsiveness кейсов
-- для пользователей, которым нужен portable Windows app, а не набор разрозненных инструментов
+### Для разработки
+
+Вся разработка лежит в `_dev/`:
+
+- `_dev/_app/Mirrly` — сам WinUI-проект
+- `_dev/_bin/scrcpy` — локальные ADB-компоненты и `scrcpy-server` для сборки runtime
+- `_dev/_support` — конфиг, Wi‑Fi ассеты и прочие support-файлы
+- `_dev/docs` — документация и release notes
+- `_dev/screenshots` — скриншоты для README и релиза
+
+### Для запуска приложения
+
+Готовое приложение лежит в `_release/`:
+
+- `_release/Mirrly-Portable/Mirrly.exe` — единственная правильная точка запуска для пользователя
+- `_release/Mirrly-Portable-win-x64.zip` — архив, который можно отдавать как релиз
+
+Если тебе нужно просто пользоваться Mirrly, исходники из `_dev` для этого не нужны.
+
+## Что умеет Mirrly
+
+- Показывает Android-устройства, подключенные по USB.
+- Работает с беспроводочной отладкой Android по Wi‑Fi.
+- Позволяет связать телефон через QR-код прямо из приложения.
+- Поддерживает ручное связывание по `IP:port` и pairing code.
+- Запускает обычную трансляцию экрана через scrcpy.
+- Запускает низколатентный профиль для игр и быстрого отклика.
+- Запускает скрытый/фоновый профиль.
+- Дает настраивать scrcpy через интерфейс, а не через ручные команды.
 
 ## Скриншоты
 
-| Хаб | Хаб С Живым Preview |
+| USB Хаб | Wi‑Fi Хаб |
 | --- | --- |
-| [![Hub](screenshots/hub-overview.jpg)](screenshots/hub-overview.jpg) | [![Hub With Live Preview](screenshots/hub-live-preview.jpg)](screenshots/hub-live-preview.jpg) |
-| Wi-Fi Хаб | Устройства |
-| [![Wi-Fi Hub](screenshots/wifi-hub.jpg)](screenshots/wifi-hub.jpg) | [![Devices](screenshots/devices.jpg)](screenshots/devices.jpg) |
-| Настройки | Диагностика |
-| [![Settings](screenshots/settings.jpg)](screenshots/settings.jpg) | [![Diagnostics](screenshots/diagnostics.jpg)](screenshots/diagnostics.jpg) |
-| Логи | Окно Телефона |
-| [![Logs](screenshots/logs.jpg)](screenshots/logs.jpg) | [![Phone Screen](screenshots/phone-screen.jpg)](screenshots/phone-screen.jpg) |
+| ![USB Хаб](_dev/screenshots/usb-hub.png) | ![Wi‑Fi Хаб](_dev/screenshots/wifi-hub.png) |
+| Настройки | Логи ошибок |
+| ![Настройки](_dev/screenshots/settings.png) | ![Логи ошибок](_dev/screenshots/logs.png) |
 
-Новый набор скриншотов уже показывает не ранний билд, а текущий product surface: основной хаб, live preview, Wi-Fi onboarding, inventory/devices, настройки, логи и diagnostics workflow.
+Скрин экрана телефона:
 
-## Скачать
+![Экран телефона](_dev/screenshots/phone-screen.png)
 
-Актуальный portable-релиз лежит во вкладке [Releases](https://github.com/joycecurcirt539-dot/Mirrly/releases).
-
-Основной файл:
-
-- `Mirrly-Portable-win-x64.zip`
-
-## Быстрый Старт
-
-1. Открой [Releases](https://github.com/joycecurcirt539-dot/Mirrly/releases).
-2. Скачай `Mirrly-Portable-win-x64.zip`.
-3. Распакуй архив в обычную папку на диске.
-4. Запусти `Mirrly.exe`.
-5. Выбери USB или Wi-Fi сценарий и стартуй нужный профиль.
-
-## Временный Статус Исходного Кода
-
-Исходный код Mirrly **временно закрыт**.
-
-Это не означает, что проект заброшен или что код закрыт навсегда. Текущий этап — это переход между старой публичной структурой и новой внутренней архитектурой продукта.
-
-Причины временного закрытия:
-
-- внутренняя структура разработки сейчас активно перестраивается;
-- идёт отделение продуктовой витрины от реальной dev-среды;
-- кодовая база проходит дооформление, очистку и подготовку к более аккуратному публичному виду;
-- часть внутренних материалов пока слишком сырая и техническая для открытой публикации.
-
-Когда структура будет приведена в более чистый и стабильный вид, исходный код может быть открыт снова уже в подготовленном формате.
-
-## Что Публично Есть В Этом Репозитории
-
-Этот репозиторий теперь используется как:
-
-- продуктовая страница Mirrly
-- место для скриншотов
-- канал публикации релизов
-- публичная витрина проекта
-
-Активная разработка при этом временно остаётся вне публичной кодовой части.
-
-## Системные Требования
+## Системные требования
 
 - Windows 10 или Windows 11 `x64`
-- Android 11 или новее
+- Android-устройство с Android 11 или новее
 - USB-кабель для проводного режима
-- общая локальная сеть для Wi-Fi режима
+- Общая локальная сеть для режима Wi‑Fi
 
-## Поисковые Ключи
+## Как скачать и запустить
 
-`android screen mirroring`, `android remote control windows`, `wireless adb`, `adb over wifi`, `qr pairing`, `phone screen on pc`, `scrcpy gui`, `portable windows app`, `low latency screen mirroring`, `android streaming`, `windows mirroring tool`
+Рекомендуемый вариант:
 
-## Благодарности
+1. Открой страницу [Releases](https://github.com/joycecurcirt539-dot/Mirrly/releases).
+2. Скачай `Mirrly-Portable-win-x64.zip`.
+3. Распакуй архив в обычную папку, например `C:\Apps\Mirrly`.
+4. Запусти `Mirrly.exe`.
+5. Приложение использует папку `MirrlyRuntime` рядом с `Mirrly.exe`.
 
-Mirrly опирается на сильную upstream-основу:
+Внутри локальной рабочей копии готовая portable-папка лежит в `_release/Mirrly-Portable`.
 
-- [scrcpy](https://scrcpy.dev/)
-- [Genymobile/scrcpy](https://github.com/Genymobile/scrcpy)
+## Структура portable-версии
 
-Текущий автор Mirrly:
+```text
+_release/
+  Mirrly-Portable/
+    Mirrly.exe
+    README.txt
+    SIZE-REPORT.txt
+    MirrlyRuntime/
+```
 
-- [joycecurcirt539-dot](https://github.com/joycecurcirt539-dot)
+Если ты работаешь в самом проекте, ориентируйся так:
+
+```text
+_dev/
+  _app/
+  _bin/
+  _support/
+  docs/
+  screenshots/
+
+_release/
+  Mirrly-Portable/
+    Mirrly.exe
+```
+
+`Mirrly.exe` — это основной пользовательский запуск. Вся логика подключения, подготовки `adb`/`scrcpy` runtime и запуска трансляции живет в самом приложении, без внешних `bat`- или `ps1`-лаунчеров.
+
+Рядом с `Mirrly.exe` находится папка `MirrlyRuntime`. Внутри нее лежат:
+
+- `_bin/scrcpy` — встроенный `adb.exe`, DLL ADB и `scrcpy-server`
+- `_native/scrcpy-engine` — `Mirrly.Native.dll` и native-зависимости движка
+- `_support/config` — настройки `scrcpy-settings.ini`
+- `_support/wifi-debug/state` — служебное состояние Wi‑Fi
+- `_support/captures` — скриншоты и прочие локальные артефакты
+- `logs` — лог ошибок приложения
+
+## Быстрый старт: подключение по USB
+
+Это самый простой и стабильный вариант подключения.
+
+1. На телефоне открой `Настройки`.
+2. Включи `Параметры разработчика`.
+3. Включи `USB debugging`.
+4. Подключи телефон к ПК по кабелю.
+5. Подтверди RSA-запрос на экране телефона.
+6. Запусти `Mirrly.exe`.
+7. Открой вкладку `USB Хаб`.
+8. При необходимости нажми обновление списка.
+9. Выбери устройство.
+10. Нажми запуск трансляции.
+
+Если подключено несколько устройств, обязательно выбери нужное перед стартом сессии.
+
+## Быстрый старт: подключение по Wi‑Fi через QR
+
+Этот вариант удобен, если не хочется использовать кабель.
+
+1. Убедись, что телефон и ПК находятся в одной локальной сети.
+2. На телефоне включи `Параметры разработчика`.
+3. Открой `Wireless debugging`.
+4. Выбери режим связывания по QR-коду.
+5. Запусти `Mirrly.exe`.
+6. Открой вкладку `Wi‑Fi Хаб`.
+7. Сканируй QR-код, который показывает Mirrly.
+8. Дождись связывания устройства и подключения `adb`.
+9. После появления устройства запусти Wi‑Fi-сессию.
+
+Если телефон не успел считать код, просто обнови QR и повтори сканирование.
+
+## Быстрый старт: подключение по Wi‑Fi через код
+
+Если QR-вариант неудобен, можно связать устройство вручную.
+
+1. Телефон и ПК должны быть в одной сети.
+2. На телефоне открой `Wireless debugging`.
+3. Выбери связывание по коду.
+4. В приложении укажи `IP:port` для pairing.
+5. Введи pairing code с телефона.
+6. Нажми кнопку связывания.
+7. Подожди, пока Mirrly выполнит pairing и подключит основной Wi‑Fi debug endpoint.
+8. После появления устройства запусти профиль.
+
+## Основные вкладки приложения
+
+### USB Хаб
+
+Основной экран для проводных устройств.
+
+- Показывает список устройств по USB.
+- Позволяет запустить обычную трансляцию.
+- Позволяет запустить low-latency профиль.
+- Позволяет запустить скрытый/фоновый профиль.
+- Позволяет быстро открыть рабочую папку и конфиг.
+
+### Wi‑Fi Хаб
+
+Экран для беспроводочной отладки.
+
+- Показывает QR-код для pairing.
+- Автоматически обновляет и анимирует QR-код.
+- Ищет `mDNS` pairing/connect-сервисы.
+- Позволяет подключаться к найденным устройствам.
+- Поддерживает ручной ввод `IP:port` и pairing code.
+- Позволяет отключать одно или все Wi‑Fi-устройства.
+
+### Настройки
+
+Экран настроек работает с `scrcpy-settings.ini`.
+
+Доступны профили:
+
+- `global`
+- `standard`
+- `hidden`
+- `low-latency`
+- `wifi`
+
+Через интерфейс можно настроить:
+
+- видео и экран
+- аудио
+- ввод и клавиатуру
+- поведение окна
+- дополнительные параметры запуска
+
+### Логи
+
+Эта вкладка показывает только реальные ошибки приложения.
+
+Телеметрия и лишний спам не пишутся. Это сделано специально, чтобы при проблеме можно было быстро увидеть действительно важную ошибку.
+
+Типичные источники ошибок:
+
+- необработанные WinUI-исключения
+- `AppDomain` unhandled exceptions
+- `TaskScheduler` unobserved task exceptions
+- ошибки Wi‑Fi pairing
+- ошибки запуска `adb`, `scrcpy-server` и native runtime
+
+## Где лежат настройки
+
+В portable-версии рабочий конфиг находится здесь:
+
+```text
+MirrlyRuntime/_support/config/mirrly-settings.ini
+```
+
+Именно этот файл является основным продуктовым конфигом. `scrcpy-settings.ini` остается рядом как compatibility-слой для старых ключей.
+
+## Что важно знать
+
+### Если приложение пишет, что не может найти `MainWindow.xaml`
+
+Нужно использовать свежий `Mirrly.exe` из portable-папки релиза. Рядом с ним должна быть папка `MirrlyRuntime` с native runtime.
+
+### Если USB-устройство не видно
+
+- Переподключи кабель.
+- Подтверди RSA-разрешение на телефоне.
+- Проверь, включена ли USB-отладка.
+- Попробуй другой порт или кабель.
+- Обнови список устройств в `USB Хаб`.
+
+### Если не работает Wi‑Fi pairing
+
+- Убедись, что телефон и ПК в одной сети.
+- Временно отключи VPN, если он мешает локальному обнаружению.
+- Держи экран pairing на телефоне открытым во время сканирования.
+- Обнови QR-код и попробуй еще раз.
+- Если QR не помогает, используй pairing code.
+
+### Если устройство отображается дважды
+
+ADB может показывать один и тот же физический телефон через разные сетевые serial, порты и `mDNS`-алиасы. Из-за этого одно и то же устройство может отображаться в списке дважды.
+
+### Если SmartScreen ругается
+
+Для неподписанных portable-приложений Windows это нормальная ситуация. Скачивай архив только из официального репозитория и проверяй, что внутри структура совпадает с этим README.
+
+## Поддержать автора
+
+- GitHub: [joycecurcirt539-dot](https://github.com/joycecurcirt539-dot)
+- Донат: [daLink](https://dalink.to/cartneyzix)
+
+## Статус проекта
+
+Mirrly — portable Windows-оболочка вокруг `scrcpy` с готовым релизом и русской инструкцией по запуску.

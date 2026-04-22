@@ -1,0 +1,13 @@
+{
+  "name": "scrcpy",
+  "upstream": {
+    "url": "https://github.com/Genymobile/scrcpy",
+    "tag": "v3.3.3",
+    "commit": "e5e58b1b307d92cbe3432431a9e22cd648f8d4d1"
+  },
+  "mirrly": {
+    "role": "Vendored engine baseline for Mirrly.Native migration",
+    "policy": "Keep upstream-touching code isolated behind Mirrly adapters",
+    "upgraded_by_default": false
+  }
+}

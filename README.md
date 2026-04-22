@@ -9,7 +9,7 @@
 
 [Скачать Mirrly 2.0](https://github.com/joycecurcirt539-dot/Mirrly/releases/tag/v2.0) | [Открыть Releases](https://github.com/joycecurcirt539-dot/Mirrly/releases) | [Список изменений 2.0](https://github.com/joycecurcirt539-dot/Mirrly/blob/main/CHANGELOG.md)
 
-![Mirrly 2.0 Hero](screenshots/hub-live-preview.png)
+![Mirrly 2.0 Hero](screenshots/hub-live-preview.jpg)
 
 Mirrly уже не выглядит как ранняя оболочка над `scrcpy`. Текущий публичный образ проекта — это продуктовая витрина desktop-приложения, которое можно скачать, распаковать и использовать без ручной возни с командами `adb` и `scrcpy`.
 
@@ -74,13 +74,13 @@ Mirrly — это Windows desktop app для:
 
 | Хаб | Хаб С Живым Preview |
 | --- | --- |
-| [![Hub](screenshots/hub-overview.png)](screenshots/hub-overview.png) | [![Hub With Live Preview](screenshots/hub-live-preview.png)](screenshots/hub-live-preview.png) |
+| [![Hub](screenshots/hub-overview.jpg)](screenshots/hub-overview.jpg) | [![Hub With Live Preview](screenshots/hub-live-preview.jpg)](screenshots/hub-live-preview.jpg) |
 | Wi-Fi Хаб | Устройства |
-| [![Wi-Fi Hub](screenshots/wifi-hub.png)](screenshots/wifi-hub.png) | [![Devices](screenshots/devices.png)](screenshots/devices.png) |
+| [![Wi-Fi Hub](screenshots/wifi-hub.jpg)](screenshots/wifi-hub.jpg) | [![Devices](screenshots/devices.jpg)](screenshots/devices.jpg) |
 | Настройки | Диагностика |
-| [![Settings](screenshots/settings.png)](screenshots/settings.png) | [![Diagnostics](screenshots/diagnostics.png)](screenshots/diagnostics.png) |
+| [![Settings](screenshots/settings.jpg)](screenshots/settings.jpg) | [![Diagnostics](screenshots/diagnostics.jpg)](screenshots/diagnostics.jpg) |
 | Логи | Окно Телефона |
-| [![Logs](screenshots/logs.png)](screenshots/logs.png) | [![Phone Screen](screenshots/phone-screen.png)](screenshots/phone-screen.png) |
+| [![Logs](screenshots/logs.jpg)](screenshots/logs.jpg) | [![Phone Screen](screenshots/phone-screen.jpg)](screenshots/phone-screen.jpg) |
 
 Новый набор скриншотов уже показывает не ранний билд, а текущий product surface: основной хаб, live preview, Wi-Fi onboarding, inventory/devices, настройки, логи и diagnostics workflow.
 

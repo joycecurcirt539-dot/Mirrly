@@ -1,8 +1,17 @@
 # Mirrly
 
-> Mirrly 2.0 — это portable Windows-приложение для трансляции и управления Android-устройством на ПК через USB и Wi-Fi, с QR pairing, встроенным preview, профилями качества и собственной продуктовой оболочкой.
+> **Mirrly 2.0** — portable Windows-приложение для Android screen mirroring и remote control через USB и Wi-Fi, с QR pairing, встроенным live preview, профилями качества и собственной продуктовой оболочкой.
 
-Mirrly больше не выглядит как ранняя оболочка над `scrcpy`. Текущий публичный образ проекта — это уже полноценная продуктовая витрина desktop-приложения, которое можно скачать, распаковать и использовать без ручной возни с командами `adb` и `scrcpy`.
+[![Windows 10/11](https://img.shields.io/badge/Windows-10%20%2F%2011-0A63C9?style=for-the-badge)](https://github.com/joycecurcirt539-dot/Mirrly/releases/tag/v2.0)
+[![Android 11+](https://img.shields.io/badge/Android-11%2B-2E8B57?style=for-the-badge)](https://github.com/joycecurcirt539-dot/Mirrly/releases/tag/v2.0)
+[![Portable](https://img.shields.io/badge/Distribution-Portable-111827?style=for-the-badge)](https://github.com/joycecurcirt539-dot/Mirrly/releases/tag/v2.0)
+[![Release 2.0](https://img.shields.io/badge/Release-2.0-B45309?style=for-the-badge)](https://github.com/joycecurcirt539-dot/Mirrly/releases/tag/v2.0)
+
+[Скачать Mirrly 2.0](https://github.com/joycecurcirt539-dot/Mirrly/releases/tag/v2.0) | [Открыть Releases](https://github.com/joycecurcirt539-dot/Mirrly/releases) | [Список изменений 2.0](https://github.com/joycecurcirt539-dot/Mirrly/blob/main/CHANGELOG.md)
+
+![Mirrly 2.0 Hero](https://raw.githubusercontent.com/joycecurcirt539-dot/Mirrly/main/screenshots/hub-live-preview.png)
+
+Mirrly уже не выглядит как ранняя оболочка над `scrcpy`. Текущий публичный образ проекта — это продуктовая витрина desktop-приложения, которое можно скачать, распаковать и использовать без ручной возни с командами `adb` и `scrcpy`.
 
 ## Что Такое Mirrly
 
@@ -14,9 +23,17 @@ Mirrly — это Windows desktop app для:
 - Wireless ADB / ADB over Wi-Fi
 - QR pairing и pairing code
 - low-latency сценариев
-- пользовательского portable-формата без классического инсталлятора
+- portable-формата без классического инсталлятора
 
-Если коротко, то Mirrly 2.0 — это уже не “технический билд для своих”, а продуктовый релизный слой с понятным интерфейсом, стабильной portable-структурой и визуально оформленным UX.
+Если коротко, Mirrly 2.0 — это уже не “технический билд для своих”, а продуктовый релизный слой с понятным интерфейсом, стабильной portable-структурой и визуально оформленным UX.
+
+## Почему Это Уже Не Ранний Билд
+
+- Проект вырос из ранней сборки в полноценную продуктовую упаковку.
+- Интерфейс стал заметно взрослее, чище и лучше подходит для демонстрации.
+- Витрина показывает реальные продуктовые сценарии, а не только “как вообще это запустить”.
+- Появилось больше экранов, больше диагностического контекста и больше ощущения законченного desktop-продукта.
+- Portable flow стал понятнее: скачать zip, распаковать, запустить.
 
 ## Что Есть В Версии 2.0
 
@@ -30,50 +47,73 @@ Mirrly — это Windows desktop app для:
 - Logs с нормальной витриной ошибок
 - Diagnostics с matrix-проверками и живой превью-панелью
 - продуктовые профили `Баланс`, `Максимальное качество`, `Низкая задержка`
-- Mirrly-owned native runtime в основном пользовательском пути
+- собственный Mirrly runtime в основном пользовательском пути
 
-## Почему Mirrly 2.0 Сильнее Старых Сборок
+## Сравнение 1.2 И 2.0
 
-- Проект вырос из раннего билда в полноценную продуктовую упаковку.
-- Интерфейс стал заметно взрослее и чище.
-- Витрина теперь показывает реальные продуктовые сценарии, а не только “как вообще это запустить”.
-- Появилось больше экранов, больше диагностического контекста и больше ощущения законченного desktop-продукта.
-- Release-логика стала понятнее: скачать zip, распаковать, запустить.
+| Было в 1.2 | Что есть в 2.0 |
+| --- | --- |
+| Ранний portable-билд | Полноценная продуктовая витрина |
+| Базовый UX | Более зрелый desktop UX |
+| Минимальная подача | Подача уровня готового продукта |
+| USB / Wi-Fi как база | USB, Wi-Fi, QR pairing, pairing code, inventory |
+| Меньше экранов | Hub, Wi-Fi Hub, Devices, Settings, Logs, Diagnostics |
+| Ограниченная наблюдаемость | Логи, диагностика, live preview, отдельное окно телефона |
+| Ранняя GitHub-страница | Showcase-only GitHub с релизами и скриншотами |
+
+## Почему Mirrly Может Быть Нужен
+
+- для Android screen mirroring на Windows без ручной командной рутины
+- для remote control и повседневной работы с телефоном на ПК
+- для демонстраций, презентаций и записи сценариев
+- для QA, тестирования и debugging-сессий
+- для low-latency и high-responsiveness кейсов
+- для пользователей, которым нужен portable Windows app, а не набор разрозненных инструментов
 
 ## Скриншоты
 
 | Хаб | Хаб С Живым Preview |
 | --- | --- |
-| ![Hub](screenshots/hub-overview.png) | ![Hub With Live Preview](screenshots/hub-live-preview.png) |
+| [![Hub](https://raw.githubusercontent.com/joycecurcirt539-dot/Mirrly/main/screenshots/hub-overview.png)](https://raw.githubusercontent.com/joycecurcirt539-dot/Mirrly/main/screenshots/hub-overview.png) | [![Hub With Live Preview](https://raw.githubusercontent.com/joycecurcirt539-dot/Mirrly/main/screenshots/hub-live-preview.png)](https://raw.githubusercontent.com/joycecurcirt539-dot/Mirrly/main/screenshots/hub-live-preview.png) |
 | Wi-Fi Хаб | Устройства |
-| ![Wi-Fi Hub](screenshots/wifi-hub.png) | ![Devices](screenshots/devices.png) |
+| [![Wi-Fi Hub](https://raw.githubusercontent.com/joycecurcirt539-dot/Mirrly/main/screenshots/wifi-hub.png)](https://raw.githubusercontent.com/joycecurcirt539-dot/Mirrly/main/screenshots/wifi-hub.png) | [![Devices](https://raw.githubusercontent.com/joycecurcirt539-dot/Mirrly/main/screenshots/devices.png)](https://raw.githubusercontent.com/joycecurcirt539-dot/Mirrly/main/screenshots/devices.png) |
 | Настройки | Диагностика |
-| ![Settings](screenshots/settings.png) | ![Diagnostics](screenshots/diagnostics.png) |
+| [![Settings](https://raw.githubusercontent.com/joycecurcirt539-dot/Mirrly/main/screenshots/settings.png)](https://raw.githubusercontent.com/joycecurcirt539-dot/Mirrly/main/screenshots/settings.png) | [![Diagnostics](https://raw.githubusercontent.com/joycecurcirt539-dot/Mirrly/main/screenshots/diagnostics.png)](https://raw.githubusercontent.com/joycecurcirt539-dot/Mirrly/main/screenshots/diagnostics.png) |
 | Логи | Окно Телефона |
-| ![Logs](screenshots/logs.png) | ![Phone Screen](screenshots/phone-screen.png) |
+| [![Logs](https://raw.githubusercontent.com/joycecurcirt539-dot/Mirrly/main/screenshots/logs.png)](https://raw.githubusercontent.com/joycecurcirt539-dot/Mirrly/main/screenshots/logs.png) | [![Phone Screen](https://raw.githubusercontent.com/joycecurcirt539-dot/Mirrly/main/screenshots/phone-screen.png)](https://raw.githubusercontent.com/joycecurcirt539-dot/Mirrly/main/screenshots/phone-screen.png) |
+
+Новый набор скриншотов уже показывает не ранний билд, а текущий product surface: основной хаб, live preview, Wi-Fi onboarding, inventory/devices, настройки, логи и diagnostics workflow.
 
 ## Скачать
 
-Актуальный portable-релиз лежит во вкладке `Releases`.
+Актуальный portable-релиз лежит во вкладке [Releases](https://github.com/joycecurcirt539-dot/Mirrly/releases).
 
 Основной файл:
 
 - `Mirrly-Portable-win-x64.zip`
 
+## Быстрый Старт
+
+1. Открой [Releases](https://github.com/joycecurcirt539-dot/Mirrly/releases).
+2. Скачай `Mirrly-Portable-win-x64.zip`.
+3. Распакуй архив в обычную папку на диске.
+4. Запусти `Mirrly.exe`.
+5. Выбери USB или Wi-Fi сценарий и стартуй нужный профиль.
+
 ## Временный Статус Исходного Кода
 
 Исходный код Mirrly **временно закрыт**.
 
-Это сделано не потому, что проект “заброшен” или “спрятан навсегда”, а потому что текущий этап — это переход между старой публичной кодовой структурой и новой внутренней архитектурой продукта.
+Это не означает, что проект заброшен или что код закрыт навсегда. Текущий этап — это переход между старой публичной структурой и новой внутренней архитектурой продукта.
 
 Причины временного закрытия:
 
 - внутренняя структура разработки сейчас активно перестраивается;
 - идёт отделение продуктовой витрины от реальной dev-среды;
-- кодовая база ещё проходит дооформление, очистку и подготовку к более аккуратному публичному виду;
-- часть внутренних материалов пока слишком сырая, техническая и не предназначена для публичной выкладки в таком состоянии.
+- кодовая база проходит дооформление, очистку и подготовку к более аккуратному публичному виду;
+- часть внутренних материалов пока слишком сырая и техническая для открытой публикации.
 
-Когда структура будет приведена в более чистый и стабильный вид, исходный код может быть открыт снова уже в нормальном, подготовленном формате.
+Когда структура будет приведена в более чистый и стабильный вид, исходный код может быть открыт снова уже в подготовленном формате.
 
 ## Что Публично Есть В Этом Репозитории
 

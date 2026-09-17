@@ -1,3 +1,5 @@
+РАЗРАБОТКА ВРЕМЕННО ПРИОСТАНОВЛЕНА, ОСНОВНОЙ УПОР НА Mirrly TG Proxy.
+
 # Mirrly
 
 > **Mirrly 2.1** — portable Windows-приложение для Android screen mirroring и remote control через USB и Wi-Fi, с QR pairing, live preview, профилями качества и собственным native runtime.

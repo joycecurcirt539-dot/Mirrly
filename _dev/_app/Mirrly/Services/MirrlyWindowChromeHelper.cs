@@ -3,6 +3,7 @@ using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
+using Windows.Graphics;
 using Windows.UI;
 using WinRT.Interop;
 
@@ -22,6 +23,34 @@ internal static class MirrlyWindowChromeHelper
     private const int GwlExStyle = -20;
     private const long WsExToolWindow = 0x00000080L;
     private const long WsExAppWindow = 0x00040000L;
+    private const uint WmDestroy = 0x0002;
+    private const uint WmGetMinMaxInfo = 0x0024;
+    private const nuint MinSizeSubclassId = 0x4D4D4901;
+
+    private delegate nint SubclassProc(
+        nint hWnd,
+        uint uMsg,
+        nint wParam,
+        nint lParam,
+        nuint uIdSubclass,
+        nuint dwRefData);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct POINT
+    {
+        public int X;
+        public int Y;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MINMAXINFO
+    {
+        public POINT ptReserved;
+        public POINT ptMaxSize;
+        public POINT ptMaxPosition;
+        public POINT ptMinTrackSize;
+        public POINT ptMaxTrackSize;
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct MARGINS
@@ -49,6 +78,46 @@ internal static class MirrlyWindowChromeHelper
 
     [DllImport("user32.dll", EntryPoint = "SetWindowLongW")]
     private static extern int SetWindowLong32(IntPtr hwnd, int index, int newLong);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(nint hwnd);
+
+    [DllImport("comctl32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowSubclass(nint hWnd, SubclassProc pfnSubclass, nuint uIdSubclass, nuint dwRefData);
+
+    [DllImport("comctl32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool RemoveWindowSubclass(nint hWnd, SubclassProc pfnSubclass, nuint uIdSubclass);
+
+    [DllImport("comctl32.dll")]
+    private static extern nint DefSubclassProc(nint hWnd, uint uMsg, nint wParam, nint lParam);
+
+    public static SizeInt32 ComputeScaledSize(int widthDip, int heightDip, uint dpi)
+    {
+        var scale = dpi > 0 ? dpi / 96.0 : 1.0;
+        return new SizeInt32(
+            (int)Math.Round(widthDip * scale),
+            (int)Math.Round(heightDip * scale));
+    }
+
+    public static void ApplyInitialWindowSize(Window window, int widthDip, int heightDip)
+    {
+        var hwnd = WindowNative.GetWindowHandle(window);
+        var dpi = hwnd != nint.Zero ? GetDpiForWindow(hwnd) : 96u;
+        window.AppWindow.Resize(ComputeScaledSize(widthDip, heightDip, dpi));
+    }
+
+    public static IDisposable? AttachMinimumSizeConstraint(Window window, int minWidthDip, int minHeightDip)
+    {
+        var hwnd = WindowNative.GetWindowHandle(window);
+        if (hwnd == nint.Zero || minWidthDip <= 0 || minHeightDip <= 0)
+        {
+            return null;
+        }
+
+        return new WindowMinSizeConstraint(hwnd, minWidthDip, minHeightDip);
+    }
 
     public static void ApplyDarkTitleBar(Window window, string title, UIElement? dragTitleBarElement = null)
     {
@@ -206,5 +275,60 @@ internal static class MirrlyWindowChromeHelper
         _ = DwmSetWindowAttribute(hwnd, DwmwaBorderColor, ref borderColor, sizeof(int));
         _ = DwmSetWindowAttribute(hwnd, DwmwaCaptionColor, ref captionColor, sizeof(int));
         _ = DwmSetWindowAttribute(hwnd, DwmwaTextColor, ref textColor, sizeof(int));
+    }
+
+    private sealed class WindowMinSizeConstraint : IDisposable
+    {
+        private readonly int _minWidthDip;
+        private readonly int _minHeightDip;
+        private readonly SubclassProc _proc;
+        private nint _hwnd;
+        private bool _attached;
+
+        public WindowMinSizeConstraint(nint hwnd, int minWidthDip, int minHeightDip)
+        {
+            _hwnd = hwnd;
+            _minWidthDip = minWidthDip;
+            _minHeightDip = minHeightDip;
+            _proc = WindowSubclassCallback;
+            _attached = SetWindowSubclass(_hwnd, _proc, MinSizeSubclassId, 0);
+        }
+
+        private nint WindowSubclassCallback(
+            nint hWnd,
+            uint uMsg,
+            nint wParam,
+            nint lParam,
+            nuint uIdSubclass,
+            nuint dwRefData)
+        {
+            if (uMsg == WmGetMinMaxInfo && lParam != nint.Zero)
+            {
+                var dpi = GetDpiForWindow(hWnd);
+                var minSize = ComputeScaledSize(_minWidthDip, _minHeightDip, dpi);
+                var mmi = Marshal.PtrToStructure<MINMAXINFO>(lParam);
+                mmi.ptMinTrackSize.X = Math.Max(mmi.ptMinTrackSize.X, minSize.Width);
+                mmi.ptMinTrackSize.Y = Math.Max(mmi.ptMinTrackSize.Y, minSize.Height);
+                Marshal.StructureToPtr(mmi, lParam, fDeleteOld: false);
+                return nint.Zero;
+            }
+
+            if (uMsg == WmDestroy)
+            {
+                Dispose();
+            }
+
+            return DefSubclassProc(hWnd, uMsg, wParam, lParam);
+        }
+
+        public void Dispose()
+        {
+            if (_attached && _hwnd != nint.Zero)
+            {
+                _ = RemoveWindowSubclass(_hwnd, _proc, MinSizeSubclassId);
+                _attached = false;
+                _hwnd = nint.Zero;
+            }
+        }
     }
 }

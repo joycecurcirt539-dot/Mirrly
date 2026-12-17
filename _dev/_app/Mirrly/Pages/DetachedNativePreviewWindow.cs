@@ -53,6 +53,7 @@ public sealed class DetachedNativePreviewWindow : Window
     private readonly Button _fullscreenButton;
     private readonly FontIcon _fullscreenIcon;
     private readonly DispatcherTimer _sessionRefreshTimer;
+    private IDisposable? _windowMinSizeGuard;
 
     private DeviceDisplayInfo _displayInfo;
     private IntPtr _surfaceHandle;
@@ -219,6 +220,7 @@ public sealed class DetachedNativePreviewWindow : Window
         Content = _root;
 
         MirrlyWindowChromeHelper.ApplyDarkTitleBar(this, windowTitle, _titleDragStrip);
+        _windowMinSizeGuard = MirrlyWindowChromeHelper.AttachMinimumSizeConstraint(this, 280, 320);
         ConfigureKeyboardAccelerators(MainWindow.Instance?.CurrentHotKeyConfig ?? MirrlyHotKeyConfig.Default);
         MirrlyHotKeyService.ConfigChanged += HotKeyService_ConfigChanged;
         ConfigureInitialWindow();
@@ -903,6 +905,8 @@ public sealed class DetachedNativePreviewWindow : Window
     private async void DetachedNativePreviewWindow_Closed(object sender, WindowEventArgs args)
     {
         _closed = true;
+        _windowMinSizeGuard?.Dispose();
+        _windowMinSizeGuard = null;
         MirrlyHotKeyService.ConfigChanged -= HotKeyService_ConfigChanged;
         _sessionRefreshTimer.Stop();
         MirrlyMotion.StopStatusPulse(_liveStatusDot);

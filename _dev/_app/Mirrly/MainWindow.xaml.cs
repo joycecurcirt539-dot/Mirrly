@@ -17,6 +17,7 @@ public sealed partial class MainWindow : Window
     private SystemTrayService? _trayService;
     private TrayPopupWindow? _trayPopup;
     private MirrlyHotKeyService? _hotKeyService;
+    private IDisposable? _windowMinSizeGuard;
     private MirrlyTrayIconStyle _trayIconStyle = MirrlyTrayIconStyle.Color;
     private Windows.UI.ViewManagement.UISettings? _uiSettings;
     private bool _isPaneExpanded;
@@ -38,6 +39,8 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
 
         MirrlyWindowChromeHelper.ApplyDarkTitleBar(this, "Mirrly", AppTitleBar);
+        MirrlyWindowChromeHelper.ApplyInitialWindowSize(this, 1280, 760);
+        _windowMinSizeGuard = MirrlyWindowChromeHelper.AttachMinimumSizeConstraint(this, 1080, 640);
         UpdateTitleBarRightInset();
 
         _traySyncTimer = new DispatcherTimer
@@ -713,6 +716,16 @@ public sealed partial class MainWindow : Window
         catch
         {
             // Ignore hotkey cleanup errors on exit.
+        }
+
+        try
+        {
+            _windowMinSizeGuard?.Dispose();
+            _windowMinSizeGuard = null;
+        }
+        catch
+        {
+            // Ignore window min-size subclass cleanup errors on exit.
         }
 
         try

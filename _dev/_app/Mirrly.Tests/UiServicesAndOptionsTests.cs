@@ -78,4 +78,20 @@ public sealed class UiServicesAndOptionsTests
             App.SensitiveDataVisible = previous;
         }
     }
+
+    [Theory]
+    [InlineData(0u, 1080, 640)]
+    [InlineData(96u, 1080, 640)]
+    [InlineData(120u, 1350, 800)]
+    [InlineData(144u, 1620, 960)]
+    [InlineData(192u, 2160, 1280)]
+    public void WindowChromeHelper_ComputeScaledSize_ScalesAccuratelyAcrossDpiValues(
+        uint dpi,
+        int expectedWidth,
+        int expectedHeight)
+    {
+        var scaled = MirrlyWindowChromeHelper.ComputeScaledSize(1080, 640, dpi);
+        Assert.Equal(expectedWidth, scaled.Width);
+        Assert.Equal(expectedHeight, scaled.Height);
+    }
 }

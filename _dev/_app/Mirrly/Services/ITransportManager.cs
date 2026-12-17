@@ -13,6 +13,11 @@ public interface ITransportManager
         string endpoint,
         CancellationToken cancellationToken = default);
 
+    Task<AdbConnectionOutcome> ConnectUsbAsync(
+        string? serial = null,
+        bool allowServerRestart = true,
+        CancellationToken cancellationToken = default);
+
     Task<AdbConnectionOutcome> ConnectAfterPairingAsync(
         string pairingEndpoint,
         int timeoutSeconds = 35,

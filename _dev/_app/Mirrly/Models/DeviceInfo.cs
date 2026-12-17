@@ -75,9 +75,9 @@ public sealed class DeviceInfo
     public string StatusLabel =>
         Status.Trim().ToLowerInvariant() switch
         {
-            "device" => "Текущее устройство",
+            "device" => "Готово",
             "offline" => "Не в сети",
-            "unauthorized" => "Не подтверждено",
+            "unauthorized" => "Нужно разрешение",
             "recovery" => "Recovery",
             "sideload" => "Sideload",
             "bootloader" => "Bootloader",
@@ -156,7 +156,7 @@ public sealed class DeviceInfo
 
             if (!string.IsNullOrWhiteSpace(DeviceName))
             {
-                details.Add($"текущее устройство: {DeviceName}");
+                details.Add($"устройство: {DeviceName}");
             }
 
             if (!string.IsNullOrWhiteSpace(MarketName) && !MarketName.Equals(Model, StringComparison.OrdinalIgnoreCase))

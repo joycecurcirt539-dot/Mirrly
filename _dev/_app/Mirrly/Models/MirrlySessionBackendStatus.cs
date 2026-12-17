@@ -8,6 +8,10 @@ public sealed class MirrlySessionBackendStatus
 
     public bool IsNativeBinaryLoaded { get; init; }
 
+    public bool IsAvailable => Kind != MirrlySessionBackendKind.Unavailable;
+
+    public bool HasCompatibilityFallback { get; init; }
+
     public string Details { get; init; } = string.Empty;
 
     public string? NativeVersion { get; init; }

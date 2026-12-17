@@ -2,11 +2,49 @@ using Mirrly.Models;
 
 namespace Mirrly.Services;
 
-internal sealed class MirrlyNativeSessionLease : IDisposable
+internal interface IMirrlyNativeSessionLease : IDisposable
+{
+    MirrlyNativeResult Start();
+
+    MirrlyNativeResult Stop();
+
+    MirrlyNativeResult SetDisplayPower(bool displayOn);
+
+    MirrlyNativeResult SetSurface(MirrlyVideoSurfaceInfo surface);
+
+    MirrlyNativeResult ResizeSurface(
+        int pixelWidth,
+        int pixelHeight,
+        float rasterizationScale);
+
+    MirrlyNativeResult SendKey(
+        int androidKeycode,
+        MirrlyNativeKeyAction action,
+        uint metaState);
+
+    MirrlyNativeResult SendText(string text);
+
+    MirrlyNativeResult SendPointer(
+        long pointerId,
+        int action,
+        float normalizedX,
+        float normalizedY,
+        uint buttons);
+
+    MirrlyNativeResult SendScroll(
+        float normalizedX,
+        float normalizedY,
+        float horizontalDelta,
+        float verticalDelta);
+
+    MirrlyNativeResult GetStats(out MirrlyNativeSessionStats stats);
+}
+
+internal sealed class MirrlyNativeSessionLease : IMirrlyNativeSessionLease
 {
     private readonly MirrlyNativeLibrary _library;
     private readonly IDisposable? _callbackRegistration;
-    private bool _disposed;
+    private int _disposed;
 
     public MirrlyNativeSessionLease(
         MirrlyNativeLibrary library,
@@ -37,12 +75,13 @@ internal sealed class MirrlyNativeSessionLease : IDisposable
     public MirrlyNativeResult Stop()
     {
         ThrowIfDisposed();
-        if (Handle == IntPtr.Zero)
+        var handle = Handle;
+        if (handle == IntPtr.Zero)
         {
             return MirrlyNativeResult.InvalidArgument;
         }
 
-        var result = _library.StopSession(Handle);
+        var result = _library.StopSession(handle);
         if (result == MirrlyNativeResult.Ok)
         {
             Started = false;
@@ -127,23 +166,22 @@ internal sealed class MirrlyNativeSessionLease : IDisposable
 
     public void Dispose()
     {
-        if (_disposed)
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
         {
             return;
         }
 
-        _disposed = true;
-
-        if (Handle != IntPtr.Zero)
+        var handle = Handle;
+        Handle = IntPtr.Zero;
+        if (handle != IntPtr.Zero)
         {
             if (Started)
             {
-                _library.StopSession(Handle);
+                _library.StopSession(handle);
                 Started = false;
             }
 
-            _library.DestroySession(Handle);
-            Handle = IntPtr.Zero;
+            _library.DestroySession(handle);
         }
 
         _callbackRegistration?.Dispose();
@@ -152,6 +190,6 @@ internal sealed class MirrlyNativeSessionLease : IDisposable
 
     private void ThrowIfDisposed()
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
     }
 }

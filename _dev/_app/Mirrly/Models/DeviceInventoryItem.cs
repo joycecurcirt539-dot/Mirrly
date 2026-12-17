@@ -66,6 +66,18 @@ public sealed class DeviceInventoryItem
 
     public string StableIdentityMasked => SensitiveDataMasker.Mask(StableIdentity);
 
+    public string SubtitlePrivacyAware =>
+        global::Mirrly.App.SensitiveDataVisible ? Subtitle : SensitiveDataMasker.Mask(Subtitle);
+
+    public string EndpointPrivacyAware =>
+        global::Mirrly.App.SensitiveDataVisible ? EndpointDisplay : SensitiveDataMasker.Mask(EndpointDisplay);
+
+    public string SerialPrivacyAware =>
+        global::Mirrly.App.SensitiveDataVisible ? SerialDisplay : SensitiveDataMasker.Mask(SerialDisplay);
+
+    public string LastResultPrivacyAware =>
+        global::Mirrly.App.SensitiveDataVisible ? LastResultDisplay : SensitiveDataMasker.Mask(LastResultDisplay);
+
     public string FirstSeenText => FormatTimestamp(FirstSeenAt, "пока не записано");
 
     public string LastSeenText => FormatTimestamp(LastSeenAt, "пока не видели");

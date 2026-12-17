@@ -5,10 +5,22 @@
 
 #include <libavcodec/avcodec.h>
 
+#include <stdbool.h>
+#include <stdint.h>
+
 struct mirrly_d3d11_renderer;
+
+struct mirrly_d3d11_renderer_stats {
+    uint64_t frames_rendered;
+    uint64_t frames_dropped;
+    uint32_t average_latency_ms;
+    bool using_video_processor;
+    bool low_latency;
+};
 
 mirrly_result
 mirrly_d3d11_renderer_create(const mirrly_callbacks* callbacks,
+                             bool low_latency,
                              struct mirrly_d3d11_renderer** out_renderer);
 
 void
@@ -27,5 +39,9 @@ mirrly_d3d11_renderer_resize(struct mirrly_d3d11_renderer* renderer,
 mirrly_result
 mirrly_d3d11_renderer_render_frame(struct mirrly_d3d11_renderer* renderer,
                                    const AVFrame* frame);
+
+void
+mirrly_d3d11_renderer_get_stats(struct mirrly_d3d11_renderer* renderer,
+                                struct mirrly_d3d11_renderer_stats* out_stats);
 
 #endif

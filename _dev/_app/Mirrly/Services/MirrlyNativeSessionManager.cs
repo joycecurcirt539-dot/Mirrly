@@ -14,7 +14,7 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
     private const uint MaxAudioOutputBufferMs = 250;
 
     private readonly WorkspaceContext _workspace;
-    private readonly MirrlyNativeLibrary _nativeLibrary;
+    private readonly IMirrlyNativeLibrary _nativeLibrary;
     private readonly ISessionManager _compatibilityFallback;
     private readonly IProfileResolver _profileResolver;
     private readonly ErrorLogService _errorLog;
@@ -22,12 +22,16 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
     private readonly int _adbServerPort;
     private readonly object _sync = new();
     private readonly SemaphoreSlim _launchGate = new(1, 1);
+    private readonly SemaphoreSlim _diagnosticGate = new(1, 1);
 
     private NativeSessionSnapshot? _activeNativeSession;
+    private NativeSessionSnapshot? _pendingNativeSession;
+    private NativeSessionSnapshot? _activeDiagnosticSession;
+    private NativeSessionSnapshot? _pendingDiagnosticSession;
 
     public MirrlyNativeSessionManager(
         WorkspaceContext workspace,
-        MirrlyNativeLibrary nativeLibrary,
+        IMirrlyNativeLibrary nativeLibrary,
         ISessionManager compatibilityFallback,
         IProfileResolver profileResolver,
         ErrorLogService errorLog,
@@ -50,14 +54,17 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
     {
         if (string.IsNullOrWhiteSpace(serial))
         {
-            return await _compatibilityFallback.LaunchProfileAsync(profileId, serial, cancellationToken);
+            return File.Exists(_workspace.ScrcpyPath)
+                ? await _compatibilityFallback.LaunchProfileAsync(profileId, serial, cancellationToken)
+                : new LaunchOutcome(false, "Выберите подключённый Android-телефон перед запуском трансляции.");
         }
 
         await _launchGate.WaitAsync(cancellationToken);
         try
         {
+            TryCloseDiagnosticSessionForSerial(serial);
             var nativeResult = await Task.Run(
-                () => TryLaunchNative(profileId, serial),
+                () => TryLaunchNative(profileId, serial, diagnosticScenario: null, cancellationToken),
                 cancellationToken);
             if (nativeResult.NativeStarted)
             {
@@ -72,18 +79,23 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
                     details: _nativeLibrary.LibraryPath);
             }
 
-            if (!File.Exists(_workspace.ScrcpyPath))
+            if (!File.Exists(_workspace.ScrcpyPath) || HasRunningNativeSession())
             {
+                var preservedExistingSession = HasRunningNativeSession();
                 return nativeResult.Outcome with
                 {
-                    Message = "Mirrly.Native не стартовал, а совместимый fallback в этом runtime недоступен.",
+                    Message = preservedExistingSession
+                        ? "Новый профиль не запустился; предыдущая рабочая трансляция сохранена."
+                        : "Mirrly.Native не смог запустить трансляцию даже в безопасном режиме.",
                     CommandText = _nativeLibrary.LibraryPath,
                     ConsoleText = string.Join(
                         Environment.NewLine + Environment.NewLine,
                         new[]
                         {
                             nativeResult.FailureReason,
-                            "Совместимый fallback отключен: scrcpy.exe не входит в portable runtime."
+                            preservedExistingSession
+                                ? "Активная native-сессия осталась работать без перерыва."
+                                : "Portable runtime работает через Mirrly.Native без внешнего scrcpy.exe."
                         }.Where(static value => !string.IsNullOrWhiteSpace(value)))
                 };
             }
@@ -122,11 +134,27 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
                 "Диагностика требует выбранный ADB serial. Подключите телефон и повторите запуск.");
         }
 
-        await _launchGate.WaitAsync(cancellationToken);
+        if (HasUserSessionOnSerial(serial, out var conflictingUserSession))
+        {
+            return new LaunchOutcome(
+                false,
+                $"На устройстве {serial} уже идёт пользовательская трансляция («{conflictingUserSession!.ProfileLabel}»). Остановите её или подтвердите временную паузу с автовосстановлением перед запуском диагностики.",
+                CommandText: _nativeLibrary.LibraryPath);
+        }
+
+        await _diagnosticGate.WaitAsync(cancellationToken);
         try
         {
+            if (HasUserSessionOnSerial(serial, out conflictingUserSession))
+            {
+                return new LaunchOutcome(
+                    false,
+                    $"На устройстве {serial} уже идёт пользовательская трансляция («{conflictingUserSession!.ProfileLabel}»). Остановите её или подтвердите временную паузу с автовосстановлением перед запуском диагностики.",
+                    CommandText: _nativeLibrary.LibraryPath);
+            }
+
             var nativeResult = await Task.Run(
-                () => TryLaunchNative(scenario.ProfileId, serial, scenario),
+                () => TryLaunchNative(scenario.ProfileId, serial, scenario, cancellationToken),
                 cancellationToken);
             if (nativeResult.NativeStarted)
             {
@@ -150,57 +178,44 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
         }
         finally
         {
-            _launchGate.Release();
+            _diagnosticGate.Release();
         }
     }
 
     public Task<MirrlySessionInfo?> GetActiveSessionAsync(CancellationToken cancellationToken = default)
     {
-        var snapshot = RefreshNativeSnapshotWithStats();
+        var snapshot = RefreshNativeSnapshotWithStats(isDiagnostic: false);
         if (snapshot?.State == MirrlySessionState.Faulted)
         {
-            TryCloseNativeSession();
+            TryCloseNativeSession(isDiagnostic: false);
             return _compatibilityFallback.GetActiveSessionAsync(cancellationToken);
         }
 
         if (snapshot is not null)
         {
-            return Task.FromResult<MirrlySessionInfo?>(new MirrlySessionInfo
-            {
-                SessionId = snapshot.SessionId,
-                Serial = snapshot.Serial,
-                DeviceStableIdentity = snapshot.Serial,
-                ProfileId = snapshot.ProfileId,
-                ProfileLabel = snapshot.ProfileLabel,
-                State = snapshot.State,
-                StartedAt = snapshot.StartedAt,
-                LastSeenAt = snapshot.LastSeenAt,
-                DisplayInfo = snapshot.DisplayInfo,
-                SupportsEmbeddedVideoSurface = true,
-                SupportsNativeInputPlane = true,
-                LastEventName = snapshot.LastEventName,
-                VideoFramesDecoded = snapshot.Stats.VideoFramesDecoded,
-                VideoFramesRendered = snapshot.Stats.VideoFramesRendered,
-                AudioPacketsDecoded = snapshot.Stats.AudioPacketsDecoded,
-                AudioFramesRendered = snapshot.Stats.AudioFramesRendered,
-                AudioFramesDropped = snapshot.Stats.AudioFramesDropped,
-                AudioRendererUnderruns = snapshot.Stats.AudioRendererUnderruns,
-                AudioDeviceReopenCount = snapshot.Stats.AudioDeviceReopenCount,
-                AudioSyncCorrectionCount = snapshot.Stats.AudioSyncCorrectionCount,
-                ControlMessagesSent = snapshot.Stats.ControlMessagesSent,
-                AverageVideoLatencyMs = snapshot.Stats.AverageVideoLatencyMs,
-                AverageAudioLatencyMs = snapshot.Stats.AverageAudioLatencyMs,
-                CurrentAudioLatencyMs = snapshot.Stats.CurrentAudioLatencyMs,
-                MaxAudioLatencyMs = snapshot.Stats.MaxAudioLatencyMs,
-            });
+            return Task.FromResult<MirrlySessionInfo?>(MapSnapshotToSessionInfo(snapshot));
         }
 
         return _compatibilityFallback.GetActiveSessionAsync(cancellationToken);
     }
 
+    public Task<MirrlySessionInfo?> GetActiveDiagnosticSessionAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var snapshot = RefreshNativeSnapshotWithStats(isDiagnostic: true);
+        if (snapshot?.State == MirrlySessionState.Faulted)
+        {
+            TryCloseNativeSession(isDiagnostic: true);
+            return Task.FromResult<MirrlySessionInfo?>(null);
+        }
+
+        return Task.FromResult<MirrlySessionInfo?>(
+            snapshot is null ? null : MapSnapshotToSessionInfo(snapshot));
+    }
+
     public Task<bool> BringActiveSessionToFrontAsync(CancellationToken cancellationToken = default)
     {
-        if (GetNativeSnapshot() is not null)
+        if (GetNativeSnapshot(isDiagnostic: false) is not null)
         {
             return Task.FromResult(false);
         }
@@ -210,7 +225,7 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
 
     public Task<bool> CloseActiveSessionAsync(CancellationToken cancellationToken = default)
     {
-        if (TryCloseNativeSession())
+        if (TryCloseNativeSession(isDiagnostic: false))
         {
             return Task.FromResult(true);
         }
@@ -218,16 +233,211 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
         return _compatibilityFallback.CloseActiveSessionAsync(cancellationToken);
     }
 
+    public Task<bool> CloseDiagnosticSessionAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(TryCloseNativeSession(isDiagnostic: true));
+    }
+
     public Task<OperationOutcome> SetVideoSurfaceAsync(
         MirrlyVideoSurfaceInfo surface,
         CancellationToken cancellationToken = default)
     {
-        var session = GetNativeSnapshot();
+        var session = GetNativeSnapshot(isDiagnostic: false);
         if (session is null)
         {
             return _compatibilityFallback.SetVideoSurfaceAsync(surface, cancellationToken);
         }
 
+        return SetVideoSurfaceForSessionAsync(session, surface);
+    }
+
+    public Task<OperationOutcome> SetDiagnosticVideoSurfaceAsync(
+        MirrlyVideoSurfaceInfo surface,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var session = GetNativeSnapshot(isDiagnostic: true);
+        if (session is null)
+        {
+            return Task.FromResult(new OperationOutcome(false, "Диагностическая сессия не активна."));
+        }
+
+        return SetVideoSurfaceForSessionAsync(session, surface);
+    }
+
+    public Task<OperationOutcome> ResizeVideoSurfaceAsync(
+        int pixelWidth,
+        int pixelHeight,
+        float rasterizationScale,
+        CancellationToken cancellationToken = default)
+    {
+        var session = GetNativeSnapshot(isDiagnostic: false);
+        if (session is null)
+        {
+            return _compatibilityFallback.ResizeVideoSurfaceAsync(
+                pixelWidth,
+                pixelHeight,
+                rasterizationScale,
+                cancellationToken);
+        }
+
+        return ResizeVideoSurfaceForSessionAsync(session, pixelWidth, pixelHeight, rasterizationScale);
+    }
+
+    public Task<OperationOutcome> ResizeDiagnosticVideoSurfaceAsync(
+        int pixelWidth,
+        int pixelHeight,
+        float rasterizationScale,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var session = GetNativeSnapshot(isDiagnostic: true);
+        if (session is null)
+        {
+            return Task.FromResult(new OperationOutcome(false, "Диагностическая сессия не активна."));
+        }
+
+        return ResizeVideoSurfaceForSessionAsync(session, pixelWidth, pixelHeight, rasterizationScale);
+    }
+
+    public async Task<MirrlySuspendedUserSession?> GetConflictingUserSessionAsync(
+        string? serial,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(serial))
+        {
+            return null;
+        }
+
+        if (HasUserSessionOnSerial(serial, out var nativeConflict) && nativeConflict is not null)
+        {
+            return new MirrlySuspendedUserSession(
+                nativeConflict.SessionId,
+                nativeConflict.Serial,
+                nativeConflict.ProfileId,
+                nativeConflict.ProfileLabel);
+        }
+
+        var compatibilitySession = await _compatibilityFallback.GetActiveSessionAsync(cancellationToken);
+        if (compatibilitySession is not null &&
+            AreSerialsEquivalent(compatibilitySession.Serial, serial))
+        {
+            return new MirrlySuspendedUserSession(
+                compatibilitySession.SessionId,
+                compatibilitySession.Serial,
+                compatibilitySession.ProfileId,
+                compatibilitySession.ProfileLabel);
+        }
+
+        return null;
+    }
+
+    public async Task<MirrlySuspendedUserSession?> SuspendUserSessionForDiagnosticsAsync(
+        string? serial,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(serial))
+        {
+            return null;
+        }
+
+        await _launchGate.WaitAsync(cancellationToken);
+        try
+        {
+            NativeSessionSnapshot? suspendedNative = null;
+            lock (_sync)
+            {
+                if (_activeNativeSession is { State: MirrlySessionState.Running or MirrlySessionState.Starting } active &&
+                    AreSerialsEquivalent(active.Serial, serial))
+                {
+                    suspendedNative = active;
+                    _activeNativeSession = null;
+                }
+            }
+
+            if (suspendedNative is not null)
+            {
+                suspendedNative.Lease.Dispose();
+                return new MirrlySuspendedUserSession(
+                    suspendedNative.SessionId,
+                    suspendedNative.Serial,
+                    suspendedNative.ProfileId,
+                    suspendedNative.ProfileLabel);
+            }
+
+            var compatibilitySession = await _compatibilityFallback.GetActiveSessionAsync(cancellationToken);
+            if (compatibilitySession is not null &&
+                AreSerialsEquivalent(compatibilitySession.Serial, serial))
+            {
+                var closed = await _compatibilityFallback.CloseActiveSessionAsync(cancellationToken);
+                if (closed)
+                {
+                    return new MirrlySuspendedUserSession(
+                        compatibilitySession.SessionId,
+                        compatibilitySession.Serial,
+                        compatibilitySession.ProfileId,
+                        compatibilitySession.ProfileLabel);
+                }
+            }
+
+            return null;
+        }
+        finally
+        {
+            _launchGate.Release();
+        }
+    }
+
+    public async Task<MirrlyDiagnosticRestoreResult> RestoreUserSessionAfterDiagnosticsAsync(
+        MirrlySuspendedUserSession? suspendedSession,
+        CancellationToken cancellationToken = default)
+    {
+        if (suspendedSession is null)
+        {
+            return new MirrlyDiagnosticRestoreResult(false, false, string.Empty);
+        }
+
+        TryCloseNativeSession(isDiagnostic: true);
+
+        if (HasRunningNativeSession())
+        {
+            return new MirrlyDiagnosticRestoreResult(
+                Attempted: false,
+                Restored: true,
+                Message: "Пользовательская трансляция уже активна.");
+        }
+
+        var outcome = await LaunchProfileAsync(
+            suspendedSession.ProfileId,
+            suspendedSession.Serial,
+            cancellationToken);
+
+        if (outcome.Succeeded)
+        {
+            return new MirrlyDiagnosticRestoreResult(
+                Attempted: true,
+                Restored: true,
+                Message: $"Предыдущая трансляция «{suspendedSession.ProfileLabel}» автоматически восстановлена.",
+                LaunchOutcome: outcome);
+        }
+
+        _errorLog.LogError(
+            "Mirrly.Native diagnostics restore",
+            $"Не удалось автоматически восстановить профиль «{suspendedSession.ProfileId}» после диагностики: {outcome.Message}",
+            details: $"serial={suspendedSession.Serial}; session={suspendedSession.SessionId}");
+
+        return new MirrlyDiagnosticRestoreResult(
+            Attempted: true,
+            Restored: false,
+            Message: $"Не удалось автоматически восстановить трансляцию «{suspendedSession.ProfileLabel}»: {outcome.Message}",
+            LaunchOutcome: outcome);
+    }
+
+    private Task<OperationOutcome> SetVideoSurfaceForSessionAsync(
+        NativeSessionSnapshot session,
+        MirrlyVideoSurfaceInfo surface)
+    {
         if (!surface.IsValid)
         {
             return Task.FromResult(new OperationOutcome(
@@ -238,9 +448,11 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
         var result = session.Lease.SetSurface(surface);
         if (result == MirrlyNativeResult.Ok)
         {
-            UpdateNativeState(surface.Kind == MirrlyVideoSurfaceKind.None
-                ? "surface-cleared"
-                : "surface-updated");
+            UpdateNativeState(
+                session.SessionId,
+                surface.Kind == MirrlyVideoSurfaceKind.None
+                    ? "surface-cleared"
+                    : "surface-updated");
             return Task.FromResult(new OperationOutcome(
                 true,
                 "Mirrly.Native принял embedded video surface от WinUI."));
@@ -256,22 +468,12 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
             $"Mirrly.Native не принял embedded video surface: {result}."));
     }
 
-    public Task<OperationOutcome> ResizeVideoSurfaceAsync(
+    private Task<OperationOutcome> ResizeVideoSurfaceForSessionAsync(
+        NativeSessionSnapshot session,
         int pixelWidth,
         int pixelHeight,
-        float rasterizationScale,
-        CancellationToken cancellationToken = default)
+        float rasterizationScale)
     {
-        var session = GetNativeSnapshot();
-        if (session is null)
-        {
-            return _compatibilityFallback.ResizeVideoSurfaceAsync(
-                pixelWidth,
-                pixelHeight,
-                rasterizationScale,
-                cancellationToken);
-        }
-
         if (pixelWidth <= 0 || pixelHeight <= 0 || rasterizationScale <= 0)
         {
             return Task.FromResult(new OperationOutcome(
@@ -282,7 +484,7 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
         var result = session.Lease.ResizeSurface(pixelWidth, pixelHeight, rasterizationScale);
         if (result == MirrlyNativeResult.Ok)
         {
-            UpdateNativeState("surface-resized");
+            UpdateNativeState(session.SessionId, "surface-resized");
             return Task.FromResult(new OperationOutcome(
                 true,
                 "Mirrly.Native обновил размер embedded video surface."));
@@ -297,6 +499,36 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
             false,
             $"Mirrly.Native не обновил размер embedded video surface: {result}."));
     }
+
+    private static MirrlySessionInfo MapSnapshotToSessionInfo(NativeSessionSnapshot snapshot) =>
+        new()
+        {
+            SessionId = snapshot.SessionId,
+            Serial = snapshot.Serial,
+            DeviceStableIdentity = snapshot.Serial,
+            ProfileId = snapshot.ProfileId,
+            ProfileLabel = snapshot.ProfileLabel,
+            State = snapshot.State,
+            StartedAt = snapshot.StartedAt,
+            LastSeenAt = snapshot.LastSeenAt,
+            DisplayInfo = snapshot.DisplayInfo,
+            SupportsEmbeddedVideoSurface = true,
+            SupportsNativeInputPlane = true,
+            LastEventName = snapshot.LastEventName,
+            VideoFramesDecoded = snapshot.Stats.VideoFramesDecoded,
+            VideoFramesRendered = snapshot.Stats.VideoFramesRendered,
+            AudioPacketsDecoded = snapshot.Stats.AudioPacketsDecoded,
+            AudioFramesRendered = snapshot.Stats.AudioFramesRendered,
+            AudioFramesDropped = snapshot.Stats.AudioFramesDropped,
+            AudioRendererUnderruns = snapshot.Stats.AudioRendererUnderruns,
+            AudioDeviceReopenCount = snapshot.Stats.AudioDeviceReopenCount,
+            AudioSyncCorrectionCount = snapshot.Stats.AudioSyncCorrectionCount,
+            ControlMessagesSent = snapshot.Stats.ControlMessagesSent,
+            AverageVideoLatencyMs = snapshot.Stats.AverageVideoLatencyMs,
+            AverageAudioLatencyMs = snapshot.Stats.AverageAudioLatencyMs,
+            CurrentAudioLatencyMs = snapshot.Stats.CurrentAudioLatencyMs,
+            MaxAudioLatencyMs = snapshot.Stats.MaxAudioLatencyMs,
+        };
 
     public Task<OperationOutcome> CaptureScreenshotAsync(
         string? serial,
@@ -372,7 +604,7 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
         var result = session.Lease.SendText(text);
         if (result == MirrlyNativeResult.Ok)
         {
-            UpdateNativeState("control-text-sent");
+            UpdateNativeState(session.SessionId, "control-text-sent");
             return Task.FromResult(new OperationOutcome(
                 true,
                 "Mirrly.Native отправил текст через session control plane."));
@@ -423,7 +655,7 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
             buttons);
         if (result == MirrlyNativeResult.Ok)
         {
-            UpdateNativeState("control-pointer-sent");
+            UpdateNativeState(session.SessionId, "control-pointer-sent");
             return Task.FromResult(new OperationOutcome(
                 true,
                 "Mirrly.Native отправил pointer-событие через session control plane."));
@@ -471,7 +703,7 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
             verticalDelta);
         if (result == MirrlyNativeResult.Ok)
         {
-            UpdateNativeState("control-scroll-sent");
+            UpdateNativeState(session.SessionId, "control-scroll-sent");
             return Task.FromResult(new OperationOutcome(
                 true,
                 "Mirrly.Native отправил scroll через session control plane."));
@@ -497,7 +729,7 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
             var result = session.Lease.SetDisplayPower(!blank);
             if (result == MirrlyNativeResult.Ok)
             {
-                UpdateNativeState(blank ? "display-off" : "display-on");
+                UpdateNativeState(session.SessionId, blank ? "display-off" : "display-on");
                 return new OperationOutcome(
                     true,
                     blank
@@ -512,15 +744,22 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
     private NativeLaunchAttemptResult TryLaunchNative(
         string profileId,
         string serial,
-        MirrlyDiagnosticScenario? diagnosticScenario = null)
+        MirrlyDiagnosticScenario? diagnosticScenario = null,
+        CancellationToken cancellationToken = default)
     {
-        TryCloseNativeSession();
-
+        var isDiagnostic = diagnosticScenario is not null;
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (isDiagnostic && HasUserSessionOnSerial(serial, out var initialConflict))
+            {
+                return NativeLaunchAttemptResult.Failed(BuildDiagnosticConflictMessage(serial, initialConflict!));
+            }
+
             var normalizedProfileId = NormalizeProfileId(profileId);
             var profileSnapshot = _profileResolver
-                .GetProfileSnapshotAsync(normalizedProfileId)
+                .GetProfileSnapshotAsync(normalizedProfileId, cancellationToken)
                 .GetAwaiter()
                 .GetResult();
             var settings = profileSnapshot.EffectiveSettings;
@@ -599,75 +838,139 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
                     "Запись включена, но в профиле отключены и видео, и аудио.");
             }
 
-            var attempts = BuildNativeLaunchAttempts(options);
-            var callbacks = new MirrlyNativeCallbacks
-            {
-                OnLog = HandleNativeLog,
-                OnClipboard = HandleNativeClipboard,
-                OnSessionEvent = HandleNativeSessionEvent,
-            };
+            var attempts = BuildNativeLaunchAttempts(options, allowCodecFallback: diagnosticScenario is null);
+            TryCloseDeadNativeSession(isDiagnostic);
 
             var failureLog = new List<string>();
 
             foreach (var attempt in attempts)
             {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (isDiagnostic && HasUserSessionOnSerial(serial, out var preCreateConflict))
+                {
+                    return NativeLaunchAttemptResult.Failed(BuildDiagnosticConflictMessage(serial, preCreateConflict!));
+                }
+
+                var candidateSessionId = ComputeNativeSessionId(serial, sessionIdProfileKey);
+                var callbacks = new MirrlyNativeCallbacks
+                {
+                    OnLog = (level, message) => HandleNativeLog(candidateSessionId, level, message),
+                    OnClipboard = text => HandleNativeClipboard(candidateSessionId, text),
+                    OnSessionEvent = eventName => HandleNativeSessionEvent(candidateSessionId, eventName),
+                };
+
                 var createResult = _nativeLibrary.CreateSession(attempt.Options, callbacks, out var lease);
                 if (createResult != MirrlyNativeResult.Ok || lease is null)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     var createFailure = $"[{attempt.Label}] Mirrly.Native session_create вернул {createResult}.";
                     failureLog.Add(createFailure);
                     continue;
                 }
 
-                var snapshot = new NativeSessionSnapshot(
-                    SessionId: ComputeNativeSessionId(serial, sessionIdProfileKey),
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    lease.Dispose();
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+
+                var candidateSnapshot = new NativeSessionSnapshot(
+                    SessionId: candidateSessionId,
                     Serial: serial,
                     ProfileId: normalizedProfileId,
                     ProfileLabel: sessionProfileLabel,
                     StartedAt: DateTimeOffset.Now,
                     LastSeenAt: DateTimeOffset.Now,
-                State: MirrlySessionState.Starting,
-                DisplayInfo: DeviceDisplayInfo.Empty,
-                Stats: default,
-                Lease: lease,
-                ServerDeviceName: string.Empty,
-                RequestedVideoCodec: attempt.Options.VideoCodec,
-                RequestedAudioCodec: attempt.Options.AudioCodec,
-                RequestedVideoCodecOptions: attempt.Options.VideoCodecOptions ?? string.Empty,
-                RequestedAudioCodecOptions: attempt.Options.AudioCodecOptions ?? string.Empty,
-                RequestedVideoCodecOptionsRules: attempt.Options.VideoCodecOptionsRules,
-                RequestedAudioCodecOptionsRules: attempt.Options.AudioCodecOptionsRules,
-                RequestedVideoEnabled: attempt.Options.VideoEnabled,
-                RequestedAudioEnabled: attempt.Options.AudioEnabled,
-                ForceAdbForward: attempt.Options.ForceAdbForward,
-                PortRange: attempt.Options.PortRange ?? string.Empty,
-                NegotiatedVideoCodec: string.Empty,
-                NegotiatedAudioCodec: string.Empty,
-                VideoEncoderName: string.Empty,
-                AudioEncoderName: string.Empty,
-                AppliedVideoCodecOptions: string.Empty,
-                AppliedAudioCodecOptions: string.Empty,
-                EncoderObservationCaptured: false,
-                LastEventName: "session-created");
+                    State: MirrlySessionState.Starting,
+                    DisplayInfo: DeviceDisplayInfo.Empty,
+                    Stats: default,
+                    Lease: lease,
+                    ServerDeviceName: string.Empty,
+                    RequestedVideoCodec: attempt.Options.VideoCodec,
+                    RequestedAudioCodec: attempt.Options.AudioCodec,
+                    RequestedVideoCodecOptions: attempt.Options.VideoCodecOptions ?? string.Empty,
+                    RequestedAudioCodecOptions: attempt.Options.AudioCodecOptions ?? string.Empty,
+                    RequestedVideoCodecOptionsRules: attempt.Options.VideoCodecOptionsRules,
+                    RequestedAudioCodecOptionsRules: attempt.Options.AudioCodecOptionsRules,
+                    RequestedVideoEnabled: attempt.Options.VideoEnabled,
+                    RequestedAudioEnabled: attempt.Options.AudioEnabled,
+                    ForceAdbForward: attempt.Options.ForceAdbForward,
+                    PortRange: attempt.Options.PortRange ?? string.Empty,
+                    NegotiatedVideoCodec: string.Empty,
+                    NegotiatedAudioCodec: string.Empty,
+                    VideoEncoderName: string.Empty,
+                    AudioEncoderName: string.Empty,
+                    AppliedVideoCodecOptions: string.Empty,
+                    AppliedAudioCodecOptions: string.Empty,
+                    EncoderObservationCaptured: false,
+                    LastEventName: "session-created");
 
-                SetActiveNativeSnapshot(snapshot);
+                SetPendingNativeSnapshot(candidateSnapshot, isDiagnostic);
 
-                var startResult = lease.Start();
+                MirrlyNativeResult startResult;
+                using (cancellationToken.Register(
+                    static state =>
+                    {
+                        var activeLease = (IMirrlyNativeSessionLease)state!;
+                        try
+                        {
+                            activeLease.Stop();
+                        }
+                        catch (ObjectDisposedException)
+                        {
+                            // Lease may already be disposed if start completed concurrently.
+                        }
+                    },
+                    lease))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    startResult = lease.Start();
+                }
+
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    var cancelledPending = ClearPendingNativeSnapshot(candidateSessionId, isDiagnostic);
+                    (cancelledPending?.Lease ?? lease).Dispose();
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+
                 if (startResult != MirrlyNativeResult.Ok)
                 {
-                    var failureDetails = $"[{attempt.Label}] {BuildNativeStartFailureDetails(lease, snapshot, startResult)}";
+                    var latestPending = ClearPendingNativeSnapshot(candidateSessionId, isDiagnostic) ?? candidateSnapshot;
+                    var failureDetails = $"[{attempt.Label}] {BuildNativeStartFailureDetails(lease, latestPending, startResult)}";
                     failureLog.Add(failureDetails);
-                    TryCloseNativeSession();
+                    lease.Dispose();
+                    cancellationToken.ThrowIfCancellationRequested();
                     continue;
                 }
 
-                UpdateNativeState("session-started", MirrlySessionState.Running);
-                var startedSnapshot = RefreshNativeSnapshotWithStats() ?? snapshot;
+                if (!TryPromotePendingNativeSession(
+                    candidateSnapshot,
+                    isDiagnostic,
+                    out var promotedSnapshot,
+                    out var previousSession,
+                    out var promoteConflict))
+                {
+                    lease.Dispose();
+                    return NativeLaunchAttemptResult.Failed(BuildDiagnosticConflictMessage(serial, promoteConflict!));
+                }
+
+                previousSession?.Lease.Dispose();
+
+                var startedSnapshot = RefreshSnapshotByIdWithStats(promotedSnapshot.SessionId) ?? promotedSnapshot;
+                TryCaptureEncoderObservation(promotedSnapshot.SessionId);
+                var launchMessage = diagnosticScenario is not null
+                    ? $"Диагностика подняла сценарий внутри вкладки: {diagnosticScenario.Label}."
+                    : attempt.Label switch
+                    {
+                        "safe-video-only" => "Mirrly.Native поднял экран телефона в безопасном режиме (h264 без аудио).",
+                        "requested" => "Mirrly.Native поднял экран телефона внутри приложения.",
+                        _ => "Mirrly.Native поднял экран телефона в безопасном режиме (native fallback)."
+                    };
+
                 return NativeLaunchAttemptResult.Started(new LaunchOutcome(
                     true,
-                    diagnosticScenario is null
-                        ? "Mirrly.Native поднял экран телефона внутри приложения."
-                        : $"Диагностика подняла сценарий внутри вкладки: {diagnosticScenario.Label}.",
+                    launchMessage,
                     CommandText: _nativeLibrary.LibraryPath,
                     ConsoleText: BuildNativeLaunchTranscript(
                         profileSnapshot,
@@ -685,14 +988,21 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
                     ? [$"Mirrly.Native не стартовал для профиля {normalizedProfileId}."]
                     : failureLog));
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            DisposePendingNativeSession(isDiagnostic);
+            throw;
+        }
         catch (Exception ex)
         {
-            TryCloseNativeSession();
+            DisposePendingNativeSession(isDiagnostic);
             return NativeLaunchAttemptResult.Failed($"Mirrly.Native не стартовал: {ex.Message}");
         }
     }
 
-    private static IReadOnlyList<NativeLaunchAttempt> BuildNativeLaunchAttempts(MirrlyNativeSessionOptions baseOptions)
+    internal static IReadOnlyList<NativeLaunchAttempt> BuildNativeLaunchAttempts(
+        MirrlyNativeSessionOptions baseOptions,
+        bool allowCodecFallback = true)
     {
         var attempts = new List<NativeLaunchAttempt>();
         var seenKeys = new HashSet<string>(StringComparer.Ordinal);
@@ -752,6 +1062,58 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
                     forceAdbForward: false));
         }
 
+        if (allowCodecFallback && baseOptions.VideoEnabled)
+        {
+            var safeVideoBitRate = baseOptions.VideoBitRate == 0
+                ? 8_000_000u
+                : Math.Min(baseOptions.VideoBitRate, 8_000_000u);
+            var safeAudioBitRate = baseOptions.AudioEnabled
+                ? 128_000u
+                : baseOptions.AudioBitRate;
+
+            AddAttempt(
+                attempts,
+                seenKeys,
+                "safe-h264-opus",
+                "Встроенный native fallback: стандартные H.264 + Opus (до 8 Мбит/с, 60 FPS) без pinning порта.",
+                CloneOptions(
+                    baseOptions,
+                    videoCodec: "h264",
+                    audioCodec: "opus",
+                    maxFps: "60",
+                    videoBitRate: safeVideoBitRate,
+                    audioBitRate: safeAudioBitRate,
+                    clearVideoCodecOptions: true,
+                    clearAudioCodecOptions: true,
+                    clearVideoEncoder: true,
+                    clearAudioEncoder: true,
+                    clearPortRange: true,
+                    forceAdbForward: false));
+
+            if (baseOptions.AudioEnabled)
+            {
+                AddAttempt(
+                    attempts,
+                    seenKeys,
+                    "safe-video-only",
+                    "Последний native fallback: H.264 видеопоток (до 8 Мбит/с, 60 FPS) с отключённым аудио.",
+                    CloneOptions(
+                        baseOptions,
+                        videoCodec: "h264",
+                        audioCodec: "opus",
+                        maxFps: "60",
+                        videoBitRate: safeVideoBitRate,
+                        audioBitRate: safeAudioBitRate,
+                        clearVideoCodecOptions: true,
+                        clearAudioCodecOptions: true,
+                        clearVideoEncoder: true,
+                        clearAudioEncoder: true,
+                        clearPortRange: true,
+                        forceAdbForward: false,
+                        audioEnabled: false));
+            }
+        }
+
         return attempts;
     }
 
@@ -793,17 +1155,23 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
 
     private static MirrlyNativeSessionOptions CloneOptions(
         MirrlyNativeSessionOptions source,
+        string? videoCodec = null,
+        string? audioCodec = null,
         string? videoCodecOptions = null,
         string? audioCodecOptions = null,
         string? videoEncoder = null,
         string? audioEncoder = null,
+        string? maxFps = null,
         string? portRange = null,
+        uint? videoBitRate = null,
+        uint? audioBitRate = null,
         bool clearVideoCodecOptions = false,
         bool clearAudioCodecOptions = false,
         bool clearVideoEncoder = false,
         bool clearAudioEncoder = false,
         bool clearPortRange = false,
-        bool? forceAdbForward = null)
+        bool? forceAdbForward = null,
+        bool? audioEnabled = null)
     {
         return new MirrlyNativeSessionOptions
         {
@@ -814,8 +1182,8 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
             RecordingPath = source.RecordingPath,
             RecordingFormat = source.RecordingFormat,
             AudioSource = source.AudioSource,
-            VideoCodec = source.VideoCodec,
-            AudioCodec = source.AudioCodec,
+            VideoCodec = videoCodec ?? source.VideoCodec,
+            AudioCodec = audioCodec ?? source.AudioCodec,
             VideoCodecOptions = clearVideoCodecOptions ? null : videoCodecOptions ?? source.VideoCodecOptions,
             VideoCodecOptionsSource = clearVideoCodecOptions
                 ? "fallback-cleared"
@@ -838,10 +1206,10 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
             AudioEncoderSource = clearAudioEncoder
                 ? "fallback-cleared"
                 : source.AudioEncoderSource,
-            MaxFps = source.MaxFps,
+            MaxFps = maxFps ?? source.MaxFps,
             PortRange = clearPortRange ? null : portRange ?? source.PortRange,
-            VideoBitRate = source.VideoBitRate,
-            AudioBitRate = source.AudioBitRate,
+            VideoBitRate = videoBitRate ?? source.VideoBitRate,
+            AudioBitRate = audioBitRate ?? source.AudioBitRate,
             ScreenOffTimeoutSeconds = source.ScreenOffTimeoutSeconds,
             ForceAdbForward = forceAdbForward ?? source.ForceAdbForward,
             AudioOutputDevice = source.AudioOutputDevice,
@@ -849,7 +1217,7 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
             AudioVolumePercent = source.AudioVolumePercent,
             AudioMuted = source.AudioMuted,
             VideoEnabled = source.VideoEnabled,
-            AudioEnabled = source.AudioEnabled,
+            AudioEnabled = audioEnabled ?? source.AudioEnabled,
             ControlEnabled = source.ControlEnabled,
         };
     }
@@ -917,7 +1285,7 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
         };
     }
 
-    private void HandleNativeLog(MirrlyNativeLogLevel level, string message)
+    private void HandleNativeLog(string sessionId, MirrlyNativeLogLevel level, string message)
     {
         if (string.IsNullOrWhiteSpace(message))
         {
@@ -926,12 +1294,12 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
 
         if (TryParseNativeEncoderLog(message, out var streamKind, out var encoderName))
         {
-            UpdateNativeEncoderInfo($"log-{streamKind}-encoder", streamKind, encoderName);
+            UpdateNativeEncoderInfo(sessionId, $"log-{streamKind}-encoder", streamKind, encoderName);
         }
 
         if (TryParseNativeCodecOptionLog(message, out var optionStreamKind, out var optionDetail))
         {
-            UpdateNativeAppliedCodecOptionInfo($"log-{optionStreamKind}-codec-option", optionStreamKind, optionDetail);
+            UpdateNativeAppliedCodecOptionInfo(sessionId, $"log-{optionStreamKind}-codec-option", optionStreamKind, optionDetail);
         }
 
         if (level < MirrlyNativeLogLevel.Error)
@@ -942,16 +1310,20 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
         _errorLog.LogError("Mirrly.Native runtime", message, details: _nativeLibrary.LibraryPath);
     }
 
-    private void HandleNativeClipboard(string text)
+    private void HandleNativeClipboard(string sessionId, string text)
     {
-        UpdateNativeState("clipboard-update");
+        if (!UpdateNativeState(sessionId, "clipboard-update"))
+        {
+            return;
+        }
+
         if (!string.IsNullOrWhiteSpace(text))
         {
             _errorLog.LogError("Mirrly.Native clipboard", "Получено clipboard-событие от native backend.", details: text);
         }
     }
 
-    private void HandleNativeSessionEvent(string eventName)
+    private void HandleNativeSessionEvent(string sessionId, string eventName)
     {
         if (string.IsNullOrWhiteSpace(eventName))
         {
@@ -960,29 +1332,29 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
 
         if (TryParseNativeVideoSizeEvent(eventName, out var displayInfo))
         {
-            UpdateNativeDisplayInfo(eventName, displayInfo);
+            UpdateNativeDisplayInfo(sessionId, eventName, displayInfo);
             return;
         }
 
         if (TryParseNativeServerDeviceEvent(eventName, out var serverDeviceName))
         {
-            UpdateNativeServerDeviceInfo(eventName, serverDeviceName);
+            UpdateNativeServerDeviceInfo(sessionId, eventName, serverDeviceName);
             return;
         }
 
         if (TryParseNativeNegotiatedCodecEvent(eventName, out var streamKind, out var codecName))
         {
-            UpdateNativeNegotiatedCodecInfo(eventName, streamKind, codecName);
+            UpdateNativeNegotiatedCodecInfo(sessionId, eventName, streamKind, codecName);
             return;
         }
 
         var faultCause = string.Empty;
         if (string.Equals(eventName, "session-faulted", StringComparison.OrdinalIgnoreCase))
         {
-            faultCause = GetNativeSnapshot()?.LastEventName ?? string.Empty;
+            faultCause = GetSessionSnapshotById(sessionId)?.LastEventName ?? string.Empty;
         }
 
-        UpdateNativeState(eventName, eventName switch
+        var updated = UpdateNativeState(sessionId, eventName, eventName switch
         {
             "session-started" => MirrlySessionState.Running,
             "session-stopped" => MirrlySessionState.Closed,
@@ -990,121 +1362,90 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
             _ => null,
         });
 
-        if (string.Equals(eventName, "session-faulted", StringComparison.OrdinalIgnoreCase))
+        if (updated && string.Equals(eventName, "session-faulted", StringComparison.OrdinalIgnoreCase))
         {
-            LogNativeFaultDiagnostics(string.IsNullOrWhiteSpace(faultCause) ? eventName : faultCause);
+            LogNativeFaultDiagnostics(sessionId, string.IsNullOrWhiteSpace(faultCause) ? eventName : faultCause);
         }
     }
 
-    private void UpdateNativeDisplayInfo(string eventName, DeviceDisplayInfo displayInfo)
+    private void UpdateNativeDisplayInfo(string sessionId, string eventName, DeviceDisplayInfo displayInfo)
     {
-        lock (_sync)
+        if (!UpdateSessionSnapshot(sessionId, snapshot => snapshot with
         {
-            if (_activeNativeSession is null)
-            {
-                return;
-            }
-
-            _activeNativeSession = _activeNativeSession with
-            {
-                LastSeenAt = DateTimeOffset.Now,
-                LastEventName = eventName,
-                DisplayInfo = MergeDisplayInfo(_activeNativeSession.DisplayInfo, displayInfo),
-            };
+            LastSeenAt = DateTimeOffset.Now,
+            LastEventName = eventName,
+            DisplayInfo = MergeDisplayInfo(snapshot.DisplayInfo, displayInfo),
+        }))
+        {
+            return;
         }
 
-        TryCaptureEncoderObservation();
+        TryCaptureEncoderObservation(sessionId);
     }
 
-    private void UpdateNativeServerDeviceInfo(string eventName, string serverDeviceName)
+    private void UpdateNativeServerDeviceInfo(string sessionId, string eventName, string serverDeviceName)
     {
-        lock (_sync)
+        UpdateSessionSnapshot(sessionId, snapshot => snapshot with
         {
-            if (_activeNativeSession is null)
-            {
-                return;
-            }
-
-            _activeNativeSession = _activeNativeSession with
-            {
-                LastSeenAt = DateTimeOffset.Now,
-                LastEventName = eventName,
-                ServerDeviceName = serverDeviceName,
-            };
-        }
+            LastSeenAt = DateTimeOffset.Now,
+            LastEventName = eventName,
+            ServerDeviceName = serverDeviceName,
+        });
     }
 
-    private void UpdateNativeNegotiatedCodecInfo(string eventName, string streamKind, string codecName)
+    private void UpdateNativeNegotiatedCodecInfo(string sessionId, string eventName, string streamKind, string codecName)
     {
-        lock (_sync)
+        UpdateSessionSnapshot(sessionId, snapshot => snapshot with
         {
-            if (_activeNativeSession is null)
-            {
-                return;
-            }
-
-            _activeNativeSession = _activeNativeSession with
-            {
-                LastSeenAt = DateTimeOffset.Now,
-                LastEventName = eventName,
-                NegotiatedVideoCodec = string.Equals(streamKind, "video", StringComparison.OrdinalIgnoreCase)
-                    ? codecName
-                    : _activeNativeSession.NegotiatedVideoCodec,
-                NegotiatedAudioCodec = string.Equals(streamKind, "audio", StringComparison.OrdinalIgnoreCase)
-                    ? codecName
-                    : _activeNativeSession.NegotiatedAudioCodec,
-            };
-        }
+            LastSeenAt = DateTimeOffset.Now,
+            LastEventName = eventName,
+            NegotiatedVideoCodec = string.Equals(streamKind, "video", StringComparison.OrdinalIgnoreCase)
+                ? codecName
+                : snapshot.NegotiatedVideoCodec,
+            NegotiatedAudioCodec = string.Equals(streamKind, "audio", StringComparison.OrdinalIgnoreCase)
+                ? codecName
+                : snapshot.NegotiatedAudioCodec,
+        });
     }
 
-    private void UpdateNativeEncoderInfo(string eventName, string streamKind, string encoderName)
+    private void UpdateNativeEncoderInfo(string sessionId, string eventName, string streamKind, string encoderName)
     {
-        lock (_sync)
+        if (!UpdateSessionSnapshot(sessionId, snapshot => snapshot with
         {
-            if (_activeNativeSession is null)
-            {
-                return;
-            }
-
-            _activeNativeSession = _activeNativeSession with
-            {
-                LastSeenAt = DateTimeOffset.Now,
-                LastEventName = eventName,
-                VideoEncoderName = string.Equals(streamKind, "video", StringComparison.OrdinalIgnoreCase)
-                    ? encoderName
-                    : _activeNativeSession.VideoEncoderName,
-                AudioEncoderName = string.Equals(streamKind, "audio", StringComparison.OrdinalIgnoreCase)
-                    ? encoderName
-                    : _activeNativeSession.AudioEncoderName,
-            };
+            LastSeenAt = DateTimeOffset.Now,
+            LastEventName = eventName,
+            VideoEncoderName = string.Equals(streamKind, "video", StringComparison.OrdinalIgnoreCase)
+                ? encoderName
+                : snapshot.VideoEncoderName,
+            AudioEncoderName = string.Equals(streamKind, "audio", StringComparison.OrdinalIgnoreCase)
+                ? encoderName
+                : snapshot.AudioEncoderName,
+        }))
+        {
+            return;
         }
 
-        TryCaptureEncoderObservation();
+        TryCaptureEncoderObservation(sessionId);
     }
 
-    private void UpdateNativeAppliedCodecOptionInfo(string eventName, string streamKind, string optionDetail)
+    private void UpdateNativeAppliedCodecOptionInfo(string sessionId, string eventName, string streamKind, string optionDetail)
     {
-        lock (_sync)
+        if (!UpdateSessionSnapshot(sessionId, snapshot => snapshot with
         {
-            if (_activeNativeSession is null)
-            {
-                return;
-            }
-
-            _activeNativeSession = _activeNativeSession with
-            {
-                LastSeenAt = DateTimeOffset.Now,
-                LastEventName = eventName,
-                AppliedVideoCodecOptions = string.Equals(streamKind, "video", StringComparison.OrdinalIgnoreCase)
-                    ? AppendUniqueDetail(_activeNativeSession.AppliedVideoCodecOptions, optionDetail)
-                    : _activeNativeSession.AppliedVideoCodecOptions,
-                AppliedAudioCodecOptions = string.Equals(streamKind, "audio", StringComparison.OrdinalIgnoreCase)
-                    ? AppendUniqueDetail(_activeNativeSession.AppliedAudioCodecOptions, optionDetail)
-                    : _activeNativeSession.AppliedAudioCodecOptions,
-            };
+            LastSeenAt = DateTimeOffset.Now,
+            LastEventName = eventName,
+            AppliedVideoCodecOptions = string.Equals(streamKind, "video", StringComparison.OrdinalIgnoreCase)
+                ? AppendUniqueDetail(snapshot.AppliedVideoCodecOptions, optionDetail)
+                : snapshot.AppliedVideoCodecOptions,
+            AppliedAudioCodecOptions = string.Equals(streamKind, "audio", StringComparison.OrdinalIgnoreCase)
+                ? AppendUniqueDetail(snapshot.AppliedAudioCodecOptions, optionDetail)
+                : snapshot.AppliedAudioCodecOptions,
+        }))
+        {
+            return;
         }
 
-        TryCaptureEncoderObservation();
+        TryCaptureEncoderObservation(sessionId);
     }
 
     private static bool TryParseNativeVideoSizeEvent(string eventName, out DeviceDisplayInfo displayInfo)
@@ -1272,12 +1613,12 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
         return $"{current} | {detail.Trim()}";
     }
 
-    private void TryCaptureEncoderObservation()
+    private void TryCaptureEncoderObservation(string sessionId)
     {
         NativeSessionSnapshot? snapshot;
         lock (_sync)
         {
-            snapshot = _activeNativeSession;
+            snapshot = GetActiveSnapshotByIdLocked(sessionId);
             if (snapshot is null || snapshot.EncoderObservationCaptured)
             {
                 return;
@@ -1332,19 +1673,9 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
                 PortRange = snapshot.PortRange,
             });
 
-            lock (_sync)
-            {
-                if (_activeNativeSession is null
-                    || !string.Equals(_activeNativeSession.SessionId, snapshot.SessionId, StringComparison.Ordinal))
-                {
-                    return;
-                }
-
-                _activeNativeSession = _activeNativeSession with
-                {
-                    EncoderObservationCaptured = true,
-                };
-            }
+            UpdateActiveSnapshotById(
+                snapshot.SessionId,
+                static current => current with { EncoderObservationCaptured = true });
         }
         catch (Exception ex)
         {
@@ -1386,18 +1717,53 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
             && (string.IsNullOrWhiteSpace(serial)
                 || string.Equals(serial, session.Serial, StringComparison.OrdinalIgnoreCase)))
         {
-            var downResult = session.Lease.SendKey(androidKeycode, MirrlyNativeKeyAction.Down, metaState);
-            var upResult = session.Lease.SendKey(androidKeycode, MirrlyNativeKeyAction.Up, metaState);
-            if (downResult == MirrlyNativeResult.Ok && upResult == MirrlyNativeResult.Ok)
+            MirrlyNativeResult downResult;
+            try
             {
-                UpdateNativeState("control-key-sent");
+                downResult = session.Lease.SendKey(androidKeycode, MirrlyNativeKeyAction.Down, metaState);
+            }
+            catch (ObjectDisposedException)
+            {
+                downResult = MirrlyNativeResult.NotReady;
+            }
+
+            if (downResult != MirrlyNativeResult.Ok)
+            {
+                _errorLog.LogError(
+                    "Mirrly.Native control",
+                    $"Native key injection failed: down={downResult}, up=skipped.",
+                    details: $"keycode={androidKeycode}; serial={session.Serial}");
+                return await fallback(serial, cancellationToken);
+            }
+
+            MirrlyNativeResult upResult;
+            try
+            {
+                upResult = session.Lease.SendKey(androidKeycode, MirrlyNativeKeyAction.Up, metaState);
+                if (upResult != MirrlyNativeResult.Ok)
+                {
+                    upResult = session.Lease.SendKey(androidKeycode, MirrlyNativeKeyAction.Up, metaState);
+                }
+            }
+            catch (ObjectDisposedException)
+            {
+                upResult = MirrlyNativeResult.NotReady;
+            }
+
+            if (upResult == MirrlyNativeResult.Ok)
+            {
+                UpdateNativeState(session.SessionId, "control-key-sent");
                 return new OperationOutcome(true, successMessage);
             }
 
             _errorLog.LogError(
                 "Mirrly.Native control",
-                $"Native key injection failed: down={downResult}, up={upResult}.",
+                $"Native key release failed after KeyDown succeeded: down={downResult}, up={upResult}.",
                 details: $"keycode={androidKeycode}; serial={session.Serial}");
+
+            return new OperationOutcome(
+                false,
+                $"Mirrly.Native отправил нажатие клавиши {androidKeycode}, но не смог завершить отпускание ({upResult}); повтор через ADB отменён во избежание дублирования ввода.");
         }
 
         return await fallback(serial, cancellationToken);
@@ -1558,43 +1924,343 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
         return resolvedPath;
     }
 
-    private NativeSessionSnapshot? GetNativeSnapshot()
+    private NativeSessionSnapshot? GetNativeSnapshot(bool isDiagnostic = false)
     {
         lock (_sync)
+        {
+            return isDiagnostic ? _activeDiagnosticSession : _activeNativeSession;
+        }
+    }
+
+    private bool HasRunningNativeSession()
+    {
+        lock (_sync)
+        {
+            return _activeNativeSession is { State: MirrlySessionState.Running or MirrlySessionState.Starting };
+        }
+    }
+
+    private bool HasUserSessionOnSerial(string serial, out NativeSessionSnapshot? conflictingSession)
+    {
+        lock (_sync)
+        {
+            return HasUserSessionOnSerialLocked(serial, out conflictingSession);
+        }
+    }
+
+    private bool HasUserSessionOnSerialLocked(string serial, out NativeSessionSnapshot? conflictingSession)
+    {
+        if (_activeNativeSession is { State: MirrlySessionState.Running or MirrlySessionState.Starting } active &&
+            AreSerialsEquivalent(active.Serial, serial))
+        {
+            conflictingSession = active;
+            return true;
+        }
+
+        if (_pendingNativeSession is { State: MirrlySessionState.Running or MirrlySessionState.Starting } pending &&
+            AreSerialsEquivalent(pending.Serial, serial))
+        {
+            conflictingSession = pending;
+            return true;
+        }
+
+        conflictingSession = null;
+        return false;
+    }
+
+    private static bool AreSerialsEquivalent(string? left, string? right) =>
+        !string.IsNullOrWhiteSpace(left) &&
+        !string.IsNullOrWhiteSpace(right) &&
+        string.Equals(left.Trim(), right.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    private static string BuildDiagnosticConflictMessage(string serial, NativeSessionSnapshot conflictingUserSession) =>
+        $"На устройстве {serial} уже идёт пользовательская трансляция («{conflictingUserSession.ProfileLabel}»). Остановите её или подтвердите временную паузу с автовосстановлением.";
+
+    private NativeSessionSnapshot? GetActiveSnapshotByIdLocked(string sessionId)
+    {
+        if (_activeNativeSession is not null
+            && string.Equals(_activeNativeSession.SessionId, sessionId, StringComparison.Ordinal))
         {
             return _activeNativeSession;
         }
-    }
 
-    private void SetActiveNativeSnapshot(NativeSessionSnapshot snapshot)
-    {
-        lock (_sync)
+        if (_activeDiagnosticSession is not null
+            && string.Equals(_activeDiagnosticSession.SessionId, sessionId, StringComparison.Ordinal))
         {
-            _activeNativeSession = snapshot;
+            return _activeDiagnosticSession;
         }
+
+        return null;
     }
 
-    private void UpdateNativeState(string eventName, MirrlySessionState? state = null)
+    private bool UpdateActiveSnapshotById(
+        string sessionId,
+        Func<NativeSessionSnapshot, NativeSessionSnapshot> updater)
     {
         lock (_sync)
         {
-            if (_activeNativeSession is null)
+            if (_activeNativeSession is not null
+                && string.Equals(_activeNativeSession.SessionId, sessionId, StringComparison.Ordinal))
             {
-                return;
+                _activeNativeSession = updater(_activeNativeSession);
+                return true;
             }
 
-            _activeNativeSession = _activeNativeSession with
+            if (_activeDiagnosticSession is not null
+                && string.Equals(_activeDiagnosticSession.SessionId, sessionId, StringComparison.Ordinal))
             {
-                LastSeenAt = DateTimeOffset.Now,
-                LastEventName = eventName,
-                State = state ?? _activeNativeSession.State,
-            };
+                _activeDiagnosticSession = updater(_activeDiagnosticSession);
+                return true;
+            }
+
+            return false;
         }
     }
 
-    private NativeSessionSnapshot? RefreshNativeSnapshotWithStats()
+    private NativeSessionSnapshot? GetSessionSnapshotById(string sessionId)
     {
-        var snapshot = GetNativeSnapshot();
+        lock (_sync)
+        {
+            if (_activeNativeSession is not null
+                && string.Equals(_activeNativeSession.SessionId, sessionId, StringComparison.Ordinal))
+            {
+                return _activeNativeSession;
+            }
+
+            if (_pendingNativeSession is not null
+                && string.Equals(_pendingNativeSession.SessionId, sessionId, StringComparison.Ordinal))
+            {
+                return _pendingNativeSession;
+            }
+
+            if (_activeDiagnosticSession is not null
+                && string.Equals(_activeDiagnosticSession.SessionId, sessionId, StringComparison.Ordinal))
+            {
+                return _activeDiagnosticSession;
+            }
+
+            if (_pendingDiagnosticSession is not null
+                && string.Equals(_pendingDiagnosticSession.SessionId, sessionId, StringComparison.Ordinal))
+            {
+                return _pendingDiagnosticSession;
+            }
+
+            return null;
+        }
+    }
+
+    private void SetPendingNativeSnapshot(NativeSessionSnapshot snapshot, bool isDiagnostic)
+    {
+        lock (_sync)
+        {
+            if (isDiagnostic)
+            {
+                _pendingDiagnosticSession = snapshot;
+            }
+            else
+            {
+                _pendingNativeSession = snapshot;
+            }
+        }
+    }
+
+    private NativeSessionSnapshot? ClearPendingNativeSnapshot(string sessionId, bool isDiagnostic)
+    {
+        lock (_sync)
+        {
+            var pending = isDiagnostic ? _pendingDiagnosticSession : _pendingNativeSession;
+            if (pending is null
+                || !string.Equals(pending.SessionId, sessionId, StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            if (isDiagnostic)
+            {
+                _pendingDiagnosticSession = null;
+            }
+            else
+            {
+                _pendingNativeSession = null;
+            }
+
+            return pending;
+        }
+    }
+
+    private void DisposePendingNativeSession(bool isDiagnostic)
+    {
+        NativeSessionSnapshot? pending;
+        lock (_sync)
+        {
+            if (isDiagnostic)
+            {
+                pending = _pendingDiagnosticSession;
+                _pendingDiagnosticSession = null;
+            }
+            else
+            {
+                pending = _pendingNativeSession;
+                _pendingNativeSession = null;
+            }
+        }
+
+        pending?.Lease.Dispose();
+    }
+
+    private bool TryPromotePendingNativeSession(
+        NativeSessionSnapshot fallbackSnapshot,
+        bool isDiagnostic,
+        out NativeSessionSnapshot promotedSnapshot,
+        out NativeSessionSnapshot? previousSession,
+        out NativeSessionSnapshot? conflictingUserSession)
+    {
+        lock (_sync)
+        {
+            if (isDiagnostic && HasUserSessionOnSerialLocked(fallbackSnapshot.Serial, out conflictingUserSession))
+            {
+                _pendingDiagnosticSession = null;
+                previousSession = null;
+                promotedSnapshot = fallbackSnapshot;
+                return false;
+            }
+
+            conflictingUserSession = null;
+            previousSession = isDiagnostic ? _activeDiagnosticSession : _activeNativeSession;
+            var currentSlotPending = isDiagnostic ? _pendingDiagnosticSession : _pendingNativeSession;
+            var currentPending = currentSlotPending is not null
+                && string.Equals(currentSlotPending.SessionId, fallbackSnapshot.SessionId, StringComparison.Ordinal)
+                ? currentSlotPending
+                : fallbackSnapshot;
+
+            promotedSnapshot = currentPending with
+            {
+                State = MirrlySessionState.Running,
+                LastEventName = "session-started",
+                LastSeenAt = DateTimeOffset.Now,
+            };
+
+            if (isDiagnostic)
+            {
+                _activeDiagnosticSession = promotedSnapshot;
+                _pendingDiagnosticSession = null;
+            }
+            else
+            {
+                _activeNativeSession = promotedSnapshot;
+                _pendingNativeSession = null;
+            }
+
+            return true;
+        }
+    }
+
+    private void TryCloseDeadNativeSession(bool isDiagnostic)
+    {
+        NativeSessionSnapshot? deadSnapshot = null;
+        lock (_sync)
+        {
+            var active = isDiagnostic ? _activeDiagnosticSession : _activeNativeSession;
+            if (active is { State: MirrlySessionState.Faulted or MirrlySessionState.Closed })
+            {
+                deadSnapshot = active;
+                if (isDiagnostic)
+                {
+                    _activeDiagnosticSession = null;
+                }
+                else
+                {
+                    _activeNativeSession = null;
+                }
+            }
+        }
+
+        deadSnapshot?.Lease.Dispose();
+    }
+
+    private void TryCloseDiagnosticSessionForSerial(string serial)
+    {
+        NativeSessionSnapshot? diagnosticSnapshot = null;
+        lock (_sync)
+        {
+            if (_activeDiagnosticSession is not null &&
+                AreSerialsEquivalent(_activeDiagnosticSession.Serial, serial))
+            {
+                diagnosticSnapshot = _activeDiagnosticSession;
+                _activeDiagnosticSession = null;
+            }
+        }
+
+        diagnosticSnapshot?.Lease.Dispose();
+    }
+
+    private bool UpdateSessionSnapshot(
+        string sessionId,
+        Func<NativeSessionSnapshot, NativeSessionSnapshot> updater)
+    {
+        lock (_sync)
+        {
+            if (_activeNativeSession is not null
+                && string.Equals(_activeNativeSession.SessionId, sessionId, StringComparison.Ordinal))
+            {
+                _activeNativeSession = updater(_activeNativeSession);
+                return true;
+            }
+
+            if (_pendingNativeSession is not null
+                && string.Equals(_pendingNativeSession.SessionId, sessionId, StringComparison.Ordinal))
+            {
+                _pendingNativeSession = updater(_pendingNativeSession);
+                return true;
+            }
+
+            if (_activeDiagnosticSession is not null
+                && string.Equals(_activeDiagnosticSession.SessionId, sessionId, StringComparison.Ordinal))
+            {
+                _activeDiagnosticSession = updater(_activeDiagnosticSession);
+                return true;
+            }
+
+            if (_pendingDiagnosticSession is not null
+                && string.Equals(_pendingDiagnosticSession.SessionId, sessionId, StringComparison.Ordinal))
+            {
+                _pendingDiagnosticSession = updater(_pendingDiagnosticSession);
+                return true;
+            }
+
+            return false;
+        }
+    }
+
+    private bool UpdateNativeState(string sessionId, string eventName, MirrlySessionState? state = null)
+    {
+        return UpdateSessionSnapshot(sessionId, snapshot => snapshot with
+        {
+            LastSeenAt = DateTimeOffset.Now,
+            LastEventName = eventName,
+            State = state ?? snapshot.State,
+        });
+    }
+
+    private NativeSessionSnapshot? RefreshNativeSnapshotWithStats(bool isDiagnostic = false)
+    {
+        var snapshot = GetNativeSnapshot(isDiagnostic);
+        return RefreshSnapshotStatsCore(snapshot);
+    }
+
+    private NativeSessionSnapshot? RefreshSnapshotByIdWithStats(string sessionId)
+    {
+        NativeSessionSnapshot? snapshot;
+        lock (_sync)
+        {
+            snapshot = GetActiveSnapshotByIdLocked(sessionId);
+        }
+
+        return RefreshSnapshotStatsCore(snapshot);
+    }
+
+    private NativeSessionSnapshot? RefreshSnapshotStatsCore(NativeSessionSnapshot? snapshot)
+    {
         if (snapshot is null)
         {
             return null;
@@ -1615,23 +2281,34 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
 
         lock (_sync)
         {
-            if (_activeNativeSession is null
-                || !string.Equals(_activeNativeSession.SessionId, snapshot.SessionId, StringComparison.Ordinal))
+            if (_activeNativeSession is not null
+                && string.Equals(_activeNativeSession.SessionId, snapshot.SessionId, StringComparison.Ordinal))
             {
+                _activeNativeSession = _activeNativeSession with
+                {
+                    LastSeenAt = DateTimeOffset.Now,
+                    Stats = stats,
+                };
                 return _activeNativeSession;
             }
 
-            _activeNativeSession = _activeNativeSession with
+            if (_activeDiagnosticSession is not null
+                && string.Equals(_activeDiagnosticSession.SessionId, snapshot.SessionId, StringComparison.Ordinal))
             {
-                LastSeenAt = DateTimeOffset.Now,
-                Stats = stats,
-            };
-            return _activeNativeSession;
+                _activeDiagnosticSession = _activeDiagnosticSession with
+                {
+                    LastSeenAt = DateTimeOffset.Now,
+                    Stats = stats,
+                };
+                return _activeDiagnosticSession;
+            }
+
+            return null;
         }
     }
 
     private static string BuildNativeStartFailureDetails(
-        MirrlyNativeSessionLease lease,
+        IMirrlyNativeSessionLease lease,
         NativeSessionSnapshot snapshot,
         MirrlyNativeResult startResult)
     {
@@ -1660,9 +2337,9 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
             $"CurrentAudioLatencyMs={stats.CurrentAudioLatencyMs}.");
     }
 
-    private void LogNativeFaultDiagnostics(string eventName)
+    private void LogNativeFaultDiagnostics(string sessionId, string eventName)
     {
-        var snapshot = RefreshNativeSnapshotWithStats();
+        var snapshot = RefreshSnapshotByIdWithStats(sessionId);
         if (snapshot is null)
         {
             return;
@@ -1697,13 +2374,21 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
             details: details);
     }
 
-    private bool TryCloseNativeSession()
+    private bool TryCloseNativeSession(bool isDiagnostic = false)
     {
         NativeSessionSnapshot? snapshot;
         lock (_sync)
         {
-            snapshot = _activeNativeSession;
-            _activeNativeSession = null;
+            if (isDiagnostic)
+            {
+                snapshot = _activeDiagnosticSession;
+                _activeDiagnosticSession = null;
+            }
+            else
+            {
+                snapshot = _activeNativeSession;
+                _activeNativeSession = null;
+            }
         }
 
         if (snapshot is null)
@@ -1852,7 +2537,7 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
     {
         var payload = $"{serial}|{profileId}|native";
         var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(payload));
-        return $"native-{Convert.ToHexString(bytes[..8]).ToLowerInvariant()}";
+        return $"native-{Convert.ToHexString(bytes[..6]).ToLowerInvariant()}-{Guid.NewGuid().ToString("N")[..8]}";
     }
 
     private NativeScrcpyAssets ResolveNativeScrcpyAssets()
@@ -1922,7 +2607,7 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
             new(false, new LaunchOutcome(false, "Mirrly.Native headless session не стартовал."), reason);
     }
 
-    private readonly record struct NativeLaunchAttempt(
+    internal readonly record struct NativeLaunchAttempt(
         string Label,
         string Description,
         MirrlyNativeSessionOptions Options);
@@ -1939,7 +2624,7 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
         MirrlySessionState State,
         DeviceDisplayInfo DisplayInfo,
         MirrlyNativeSessionStats Stats,
-        MirrlyNativeSessionLease Lease,
+        IMirrlyNativeSessionLease Lease,
         string ServerDeviceName,
         string RequestedVideoCodec,
         string RequestedAudioCodec,
@@ -1960,3 +2645,15 @@ internal sealed class MirrlyNativeSessionManager : ISessionManager
         bool EncoderObservationCaptured,
         string LastEventName);
 }
+
+internal sealed record MirrlySuspendedUserSession(
+    string SessionId,
+    string Serial,
+    string ProfileId,
+    string ProfileLabel);
+
+internal sealed record MirrlyDiagnosticRestoreResult(
+    bool Attempted,
+    bool Restored,
+    string Message,
+    LaunchOutcome? LaunchOutcome = null);

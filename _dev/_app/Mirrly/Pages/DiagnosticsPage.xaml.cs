@@ -16,7 +16,8 @@ public sealed partial class DiagnosticsPage : Page
     private const double MinimumPhoneViewportWidth = 220;
     private const double MaximumPhoneViewportWidth = 480;
     private const double PhoneEdgeInset = 8;
-    private const double PhoneShellChromeSize = 12;
+    private const double PhoneShellChromeWidth = 10;
+    private const double PhoneShellChromeHeight = 42;
     private const int StatsIntervalSeconds = 10;
     private const int GapSeconds = 3;
 
@@ -150,13 +151,24 @@ public sealed partial class DiagnosticsPage : Page
     protected override async void OnNavigatedFrom(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
     {
         base.OnNavigatedFrom(e);
-        await StopMatrixAsync(closeSession: true);
+        if (_runCancellation is not null || _activeSession is not null || _nativeVideoSurfaceHandle != IntPtr.Zero)
+        {
+            await StopMatrixAsync(closeSession: true);
+        }
+
         ReleaseNativeVideoSurfaceHandle();
     }
 
+    private MirrlyNativeSessionManager? TryGetNativeSessionManager() =>
+        App.Platform.Sessions as MirrlyNativeSessionManager;
+
     private async void DiagnosticsPage_Loaded(object sender, RoutedEventArgs e)
     {
-        AppendOutput("Диагностика готова. Нажми «Запустить», и Mirrly сам прогонит сценарии и покажет телефон справа.");
+        if (OutputTextBox.Text.Length == 0)
+        {
+            AppendOutput("Готово к проверке. Выберите матрицу и нажмите «Запустить».");
+        }
+
         UpdatePhoneViewportLayout();
         ApplyLaunchOptions();
         await TryAutoStartFromLaunchOptionsAsync();
@@ -164,7 +176,17 @@ public sealed partial class DiagnosticsPage : Page
 
     private async void StartButton_Click(object sender, RoutedEventArgs e)
     {
-        await StartMatrixAsync(autoStarted: false);
+        await StartMatrixAsync(autoStarted: false, allowPauseActiveUserSession: false);
+    }
+
+    private async void ConfirmPauseAndStartButton_Click(object sender, RoutedEventArgs e)
+    {
+        await StartMatrixAsync(autoStarted: false, allowPauseActiveUserSession: true);
+    }
+
+    private void ActiveSessionConflictBar_Closed(InfoBar sender, InfoBarClosedEventArgs args)
+    {
+        sender.Visibility = Visibility.Collapsed;
     }
 
     private async void StopButton_Click(object sender, RoutedEventArgs e)
@@ -206,12 +228,12 @@ public sealed partial class DiagnosticsPage : Page
             throw new InvalidOperationException(outcome.Message);
         }
 
-        await AttachSurfaceWhenReadyAsync(cancellationToken);
-        await HoldAndSampleAsync(scenario, holdSeconds, cancellationToken);
+        await AttachSurfaceWhenReadyAsync(nativeSessions, cancellationToken);
+        await HoldAndSampleAsync(nativeSessions, scenario, holdSeconds, cancellationToken);
 
-        await App.Platform.Sessions.SetVideoSurfaceAsync(MirrlyVideoSurfaceInfo.None, cancellationToken);
+        await nativeSessions.SetDiagnosticVideoSurfaceAsync(MirrlyVideoSurfaceInfo.None, cancellationToken);
         ReleaseNativeVideoSurfaceHandle();
-        await App.Platform.Sessions.CloseActiveSessionAsync(cancellationToken);
+        await nativeSessions.CloseDiagnosticSessionAsync(cancellationToken);
         _activeSession = null;
 
         if (GapSeconds > 0)
@@ -220,21 +242,27 @@ public sealed partial class DiagnosticsPage : Page
         }
     }
 
-    private async Task StartMatrixAsync(bool autoStarted)
+    private async Task StartMatrixAsync(bool autoStarted, bool allowPauseActiveUserSession = false)
     {
         if (_runCancellation is not null)
         {
             return;
         }
 
-        if (App.Platform.Sessions is not MirrlyNativeSessionManager nativeSessions)
+        var nativeSessions = TryGetNativeSessionManager();
+        if (nativeSessions is null)
         {
+            var reason = string.IsNullOrWhiteSpace(App.Platform.SessionBackend.Details)
+                ? "Встроенная visual/audio матрица работает только через Mirrly.Native."
+                : App.Platform.SessionBackend.Details;
             ShowStatus(
                 InfoBarSeverity.Error,
                 "Native backend недоступен",
-                "Встроенная visual/audio матрица работает только через Mirrly.Native.");
+                reason);
             return;
         }
+
+        HideActiveSessionConflictBar();
 
         var holdSeconds = GetSelectedHoldSeconds();
         var scenarios = GetSelectedScenarios();
@@ -250,10 +278,34 @@ public sealed partial class DiagnosticsPage : Page
         PhonePreviewPlaceholderPanel.Visibility = Visibility.Visible;
         PhonePreviewPlaceholderText.Text = "Подключаю экран телефона...";
 
+        MirrlySuspendedUserSession? suspendedUserSession = null;
+
         try
         {
             var serial = await ResolveSerialAsync(_runCancellation.Token);
             AppendOutput($"Телефон: {serial}");
+
+            var conflictingSession = await nativeSessions.GetConflictingUserSessionAsync(serial, _runCancellation.Token);
+            if (conflictingSession is not null && !autoStarted && !allowPauseActiveUserSession)
+            {
+                ShowActiveSessionConflictBar(conflictingSession.ProfileLabel);
+                ShowStatus(
+                    InfoBarSeverity.Warning,
+                    "Трансляция не прервана",
+                    $"Активна трансляция «{conflictingSession.ProfileLabel}». Подтвердите временную паузу выше, чтобы запустить диагностику.");
+                CurrentScenarioTextBlock.Text = "Ожидание подтверждения";
+                return;
+            }
+
+            if (conflictingSession is not null)
+            {
+                suspendedUserSession = await nativeSessions.SuspendUserSessionForDiagnosticsAsync(serial, _runCancellation.Token);
+                if (suspendedUserSession is not null)
+                {
+                    AppendOutput($"Временная пауза пользовательской трансляции «{suspendedUserSession.ProfileLabel}». После диагностики она восстановится автоматически.");
+                }
+            }
+
             ShowStatus(
                 InfoBarSeverity.Informational,
                 "Матрица запущена",
@@ -290,6 +342,40 @@ public sealed partial class DiagnosticsPage : Page
         finally
         {
             await StopMatrixAsync(closeSession: true, clearCancellation: false);
+
+            if (suspendedUserSession is not null && !App.LaunchOptions.CloseOnDiagnosticsCompletion)
+            {
+                try
+                {
+                    using var restoreCts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+                    var restoreResult = await nativeSessions.RestoreUserSessionAfterDiagnosticsAsync(
+                        suspendedUserSession,
+                        restoreCts.Token);
+                    if (restoreResult.LaunchOutcome is not null)
+                    {
+                        App.LaunchJournal.Record(restoreResult.LaunchOutcome);
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(restoreResult.Message))
+                    {
+                        AppendOutput(restoreResult.Message);
+                    }
+
+                    if (restoreResult.Attempted && !restoreResult.Restored)
+                    {
+                        HeaderStatusTextBlock.Text = restoreResult.Message;
+                        MainWindow.Instance.ShowNotification(
+                            restoreResult.Message,
+                            InfoBarSeverity.Warning,
+                            source: "Diagnostics restore");
+                    }
+                }
+                catch (Exception restoreEx)
+                {
+                    AppendOutput($"Не удалось автоматически восстановить трансляцию: {restoreEx.Message}");
+                }
+            }
+
             _runCancellation?.Dispose();
             _runCancellation = null;
             StartButton.IsEnabled = true;
@@ -301,7 +387,22 @@ public sealed partial class DiagnosticsPage : Page
         }
     }
 
+    private void ShowActiveSessionConflictBar(string profileLabel)
+    {
+        ActiveSessionConflictBar.Message =
+            $"Сейчас запущена трансляция «{profileLabel}». Диагностика на этом же устройстве временно поставит её на паузу и автоматически восстановит после завершения.";
+        ActiveSessionConflictBar.Visibility = Visibility.Visible;
+        ActiveSessionConflictBar.IsOpen = true;
+    }
+
+    private void HideActiveSessionConflictBar()
+    {
+        ActiveSessionConflictBar.IsOpen = false;
+        ActiveSessionConflictBar.Visibility = Visibility.Collapsed;
+    }
+
     private async Task HoldAndSampleAsync(
+        MirrlyNativeSessionManager nativeSessions,
         MirrlyDiagnosticScenario scenario,
         int holdSeconds,
         CancellationToken cancellationToken)
@@ -311,7 +412,7 @@ public sealed partial class DiagnosticsPage : Page
         while (DateTimeOffset.UtcNow - startedAt < TimeSpan.FromSeconds(holdSeconds))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            _activeSession = await App.Platform.Sessions.GetActiveSessionAsync(cancellationToken);
+            _activeSession = await nativeSessions.GetActiveDiagnosticSessionAsync(cancellationToken);
             if (_activeSession is not null)
             {
                 HeaderStatusTextBlock.Text = BuildSessionStatusText(_activeSession);
@@ -329,12 +430,14 @@ public sealed partial class DiagnosticsPage : Page
         }
     }
 
-    private async Task AttachSurfaceWhenReadyAsync(CancellationToken cancellationToken)
+    private async Task AttachSurfaceWhenReadyAsync(
+        MirrlyNativeSessionManager nativeSessions,
+        CancellationToken cancellationToken)
     {
         for (var attempt = 0; attempt < 30; attempt++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            _activeSession = await App.Platform.Sessions.GetActiveSessionAsync(cancellationToken);
+            _activeSession = await nativeSessions.GetActiveDiagnosticSessionAsync(cancellationToken);
             if (_activeSession?.SupportsEmbeddedVideoSurface == true)
             {
                 UpdatePhoneViewportLayout();
@@ -354,7 +457,8 @@ public sealed partial class DiagnosticsPage : Page
 
     private async Task<bool> UpdateNativeVideoSurfaceAsync(bool force, CancellationToken cancellationToken)
     {
-        if (_activeSession is null || !_activeSession.SupportsEmbeddedVideoSurface)
+        var nativeSessions = TryGetNativeSessionManager();
+        if (nativeSessions is null || _activeSession is null || !_activeSession.SupportsEmbeddedVideoSurface)
         {
             return false;
         }
@@ -387,7 +491,7 @@ public sealed partial class DiagnosticsPage : Page
             OperationOutcome outcome;
             if (sessionChanged)
             {
-                outcome = await App.Platform.Sessions.SetVideoSurfaceAsync(new MirrlyVideoSurfaceInfo
+                outcome = await nativeSessions.SetDiagnosticVideoSurfaceAsync(new MirrlyVideoSurfaceInfo
                 {
                     Kind = MirrlyVideoSurfaceKind.SwapChainPanel,
                     NativeTarget = target,
@@ -398,7 +502,7 @@ public sealed partial class DiagnosticsPage : Page
             }
             else
             {
-                outcome = await App.Platform.Sessions.ResizeVideoSurfaceAsync(
+                outcome = await nativeSessions.ResizeDiagnosticVideoSurfaceAsync(
                     bounds.Width,
                     bounds.Height,
                     bounds.RasterizationScale,
@@ -430,13 +534,19 @@ public sealed partial class DiagnosticsPage : Page
             cancellationToken,
             forceExternalSync: true,
             externalWaitSeconds: 6);
-        var device = snapshot.Devices.FirstOrDefault(static item =>
-            item.Status.Equals("device", StringComparison.OrdinalIgnoreCase));
-        if (device is null)
+        var resolution = DeviceSelectionResolver.ResolveLaunchTarget(selectedDevice: null, snapshot.Devices);
+        if (resolution.IsAmbiguous)
+        {
+            throw new InvalidOperationException(
+                $"Подключено несколько готовых устройств ({resolution.OnlineDeviceCount}). Отключите лишние телефоны, чтобы диагностика не запустилась на неверном устройстве.");
+        }
+
+        if (resolution.Device is null)
         {
             throw new InvalidOperationException("ADB не видит готовый телефон. Подключи USB или Wi-Fi device и повтори.");
         }
 
+        var device = resolution.Device;
         HeaderStatusTextBlock.Text = $"Проверяем телефон: {device.DisplayTitle}";
         return device.Serial;
     }
@@ -448,17 +558,21 @@ public sealed partial class DiagnosticsPage : Page
             _runCancellation?.Cancel();
         }
 
-        try
+        var nativeSessions = TryGetNativeSessionManager();
+        if (nativeSessions is not null)
         {
-            await App.Platform.Sessions.SetVideoSurfaceAsync(MirrlyVideoSurfaceInfo.None);
-            if (closeSession)
+            try
             {
-                await App.Platform.Sessions.CloseActiveSessionAsync();
+                await nativeSessions.SetDiagnosticVideoSurfaceAsync(MirrlyVideoSurfaceInfo.None);
+                if (closeSession)
+                {
+                    await nativeSessions.CloseDiagnosticSessionAsync();
+                }
             }
-        }
-        catch
-        {
-            // Shutdown cleanup should never crash navigation.
+            catch
+            {
+                // Shutdown cleanup should never crash navigation.
+            }
         }
 
         ReleaseNativeVideoSurfaceHandle();
@@ -493,10 +607,10 @@ public sealed partial class DiagnosticsPage : Page
         var aspectRatio = _activeSession?.DisplayInfo is { IsValid: true } displayInfo && displayInfo.AspectRatio > 0
             ? displayInfo.AspectRatio
             : DefaultPhoneAspectRatio;
-        var availableHeight = PhonePreviewCard.ActualHeight - PhoneEdgeInset - PhoneShellChromeSize;
+        var availableHeight = PhonePreviewCard.ActualHeight - PhoneEdgeInset - PhoneShellChromeHeight;
         if (availableHeight < 200)
         {
-            availableHeight = ActualHeight - PhoneEdgeInset;
+            availableHeight = ActualHeight - PhoneEdgeInset - PhoneShellChromeHeight;
         }
 
         if (availableHeight < 200)
@@ -505,8 +619,8 @@ public sealed partial class DiagnosticsPage : Page
         }
 
         var availableWidth = Math.Max(
-            PhonePreviewCard.ActualWidth - PhoneEdgeInset - PhoneShellChromeSize,
-            (RootLayout.ActualWidth * 0.28) - PhoneEdgeInset - PhoneShellChromeSize);
+            PhonePreviewCard.ActualWidth - PhoneEdgeInset - PhoneShellChromeWidth,
+            (RootLayout.ActualWidth * 0.28) - PhoneEdgeInset - PhoneShellChromeWidth);
         if (availableWidth < MinimumPhoneViewportWidth)
         {
             availableWidth = MaximumPhoneViewportWidth;
@@ -520,10 +634,18 @@ public sealed partial class DiagnosticsPage : Page
             viewportHeight = Math.Clamp(viewportWidth / aspectRatio, MinimumPhoneViewportHeight, MaximumPhoneViewportHeight);
         }
 
-        PhonePreviewViewport.Width = Math.Round(viewportWidth);
-        PhonePreviewViewport.Height = Math.Round(viewportHeight);
-        PhoneDeviceShell.Width = Math.Round(viewportWidth) + 12;
-        PhoneDeviceShell.Height = Math.Round(viewportHeight) + 12;
+        var roundedWidth = Math.Round(viewportWidth);
+        var roundedHeight = Math.Round(viewportHeight);
+        if (Math.Abs(PhonePreviewViewport.Width - roundedWidth) < 0.5 &&
+            Math.Abs(PhonePreviewViewport.Height - roundedHeight) < 0.5)
+        {
+            return;
+        }
+
+        PhonePreviewViewport.Width = roundedWidth;
+        PhonePreviewViewport.Height = roundedHeight;
+        PhoneDeviceShell.Width = roundedWidth + 10;
+        PhoneDeviceShell.Height = roundedHeight + 42;
     }
 
     private bool TryGetNativeSurfaceBounds(out NativeSurfaceBounds bounds)
@@ -585,7 +707,7 @@ public sealed partial class DiagnosticsPage : Page
         OutputTextBox.SelectionStart = OutputTextBox.Text.Length;
         if (_runLogWriter is not null)
         {
-            _runLogWriter.WriteLine(line);
+            _runLogWriter.WriteLine(string.IsNullOrEmpty(line) ? string.Empty : SensitiveDataMasker.Mask(line));
             _runLogWriter.Flush();
         }
     }
@@ -595,18 +717,13 @@ public sealed partial class DiagnosticsPage : Page
         var logText = OutputTextBox.Text;
         if (string.IsNullOrWhiteSpace(logText))
         {
-            MainWindow.Instance.ShowNotification(
-                "Копировать пока нечего. Логи появятся после запуска или ошибки.",
-                InfoBarSeverity.Warning);
             return;
         }
 
         var package = new DataPackage();
-        package.SetText(logText);
+        package.SetText(App.SensitiveDataVisible ? logText : SensitiveDataMasker.Mask(logText));
         Clipboard.SetContent(package);
-        MainWindow.Instance.ShowNotification(
-            "Логи скопированы в буфер обмена.",
-            InfoBarSeverity.Success);
+        _ = MirrlyMotion.FlashButtonConfirmAsync(CopyLogsIcon, CopyLogsButtonText, "Скопировано");
     }
 
     private void ShowStatus(InfoBarSeverity severity, string title, string message)

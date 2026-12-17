@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Mirrly.Models;
+using Mirrly.Services;
 using QRCoder;
 using System;
 using System.Collections.Generic;
@@ -20,7 +21,7 @@ namespace Mirrly.Pages;
 
 public sealed partial class WifiPage : Page
 {
-    private static readonly TimeSpan QrRefreshInterval = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan QrRefreshInterval = QrPairingLifecyclePolicy.QrLifetime;
 
     public sealed class DiscoveryItem : INotifyPropertyChanged
     {
@@ -160,7 +161,7 @@ public sealed partial class WifiPage : Page
         };
         _qrRefreshTimer.Tick += (_, _) =>
         {
-            if (!_isQrPairingInProgress)
+            if (ShouldAutoRefreshQrNow())
             {
                 RegenerateQr(showWaitingMessage: false);
             }
@@ -173,7 +174,6 @@ public sealed partial class WifiPage : Page
         base.OnNavigatedTo(e);
         App.SensitiveDataVisibilityChanged -= App_SensitiveDataVisibilityChanged;
         App.SensitiveDataVisibilityChanged += App_SensitiveDataVisibilityChanged;
-        UpdateSensitiveToggleUi();
         DiscoveryListView.ItemsSource = _discoveryItems;
         _refreshTimer?.Start();
         StartAutoPairing();
@@ -189,6 +189,7 @@ public sealed partial class WifiPage : Page
         CancelQrPairingAttempt("navigation");
         CancelManualPairingDetect("navigation");
         CancelManualPairConnect("navigation");
+        _activeQrServiceName = null;
         _isQrPairingInProgress = false;
     }
 
@@ -199,6 +200,7 @@ public sealed partial class WifiPage : Page
 
     private async void RefreshButton_Click(object sender, RoutedEventArgs e)
     {
+        MirrlyMotion.AnimateIconSpinOnce(RefreshWifiIcon);
         App.Service.LogWifiTrace("wifi-ui", "Нажато обновление Wi-Fi страницы.");
         await RefreshAsync(forceExternalSync: true);
     }
@@ -215,6 +217,11 @@ public sealed partial class WifiPage : Page
         try
         {
             _snapshot = await App.Service.GetDiscoverySnapshotAsync(warmupMdns: forceExternalSync);
+            if (HasVisibleMatchingQrPairingService() && _qrRefreshTimer.IsEnabled)
+            {
+                _qrRefreshTimer.Stop();
+            }
+
             _preferredWifiHost = GetPreferredWifiHost(_snapshot) ?? _preferredWifiHost;
             var newItems = new List<DiscoveryItem>();
             var ignoreDeviceFilters = GetIgnoreDeviceFilters(_snapshot);
@@ -233,8 +240,8 @@ public sealed partial class WifiPage : Page
                     StatusBrush = GetBrush("DeviceActiveBrush"),
                     StatusBackgroundBrush = GetBrush("DeviceActiveTintBrush"),
                     StatusText = "Подключено",
-                    ActionText = "Открыть Баланс",
-                    ShowActionButton = false,
+                    ActionText = "Запустить",
+                    ShowActionButton = true,
                     CanDisconnect = true,
                     Type = "Active",
                     RawData = dev
@@ -257,9 +264,9 @@ public sealed partial class WifiPage : Page
                     CardBorderBrush = isAlreadyConnected ? GetBrush("DeviceActiveBrush") : GetBrush("DeviceConnectBrush"),
                     StatusBrush = isAlreadyConnected ? GetBrush("DeviceActiveBrush") : GetBrush("DeviceConnectBrush"),
                     StatusBackgroundBrush = isAlreadyConnected ? GetBrush("DeviceActiveTintBrush") : GetBrush("DeviceConnectTintBrush"),
-                    StatusText = isAlreadyConnected ? "Активно" : "Готово к подключению",
+                    StatusText = isAlreadyConnected ? "Активно" : "Готово",
                     ActionText = "Подключить",
-                    ShowActionButton = false,
+                    ShowActionButton = !isAlreadyConnected,
                     Type = "Connect",
                     RawData = svc
                 });
@@ -317,8 +324,8 @@ public sealed partial class WifiPage : Page
                         StatusBrush = isOfflineNetwork ? GetBrush("DeviceConnectBrush") : GetBrush("DeviceMutedBrush"),
                         StatusBackgroundBrush = isOfflineNetwork ? GetBrush("DeviceConnectTintBrush") : GetBrush("DeviceMutedTintBrush"),
                         StatusText = statusText,
-                        ActionText = "Подключить заново",
-                        ShowActionButton = false,
+                        ActionText = "Подключить",
+                        ShowActionButton = isOfflineNetwork,
                         Type = isOfflineNetwork ? "ReconnectDevice" : "RawDevice",
                         RawData = dev
                     });
@@ -452,6 +459,10 @@ public sealed partial class WifiPage : Page
                 existing.StatusText = item.StatusText;
             }
         }
+
+        var hasItems = _discoveryItems.Count > 0;
+        WifiDiscoveryEmptyState.Visibility = hasItems ? Visibility.Collapsed : Visibility.Visible;
+        DiscoveryListView.Visibility = hasItems ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private async void DiscoveryActionButton_Click(object sender, RoutedEventArgs e)
@@ -549,28 +560,19 @@ public sealed partial class WifiPage : Page
         string? source = null,
         int? exitCode = null)
     {
-        MainWindow.Instance.ShowNotification(FormatSensitive(message), severity, exception, source, exitCode);
+        var formatted = FormatSensitive(message);
+        if (!string.IsNullOrWhiteSpace(formatted) && severity != InfoBarSeverity.Informational)
+        {
+            WifiStatusText.Text = formatted;
+        }
+
+        MainWindow.Instance.ShowNotification(formatted, severity, exception, source, exitCode);
     }
 
     private async void App_SensitiveDataVisibilityChanged(object? sender, EventArgs e)
     {
-        UpdateSensitiveToggleUi();
         await RefreshAsync(forceExternalSync: false);
         UpdateManualReconnectUi();
-    }
-
-    private void ToggleSensitiveButton_Click(object sender, RoutedEventArgs e)
-    {
-        App.SensitiveDataVisible = !App.SensitiveDataVisible;
-        UpdateSensitiveToggleUi();
-    }
-
-    private void UpdateSensitiveToggleUi()
-    {
-        WifiSensitiveToggleIcon.Glyph = App.SensitiveDataVisible ? "\uE891" : "\uE890";
-        ToolTipService.SetToolTip(
-            WifiSensitiveToggleButton,
-            App.SensitiveDataVisible ? "Скрыть личные данные" : "Показать личные данные");
     }
 
     private static string FormatSensitive(string value) =>
@@ -587,9 +589,10 @@ public sealed partial class WifiPage : Page
 
         CancelQrPairingAttempt("manual pairing address search started");
         CancelManualPairConnect("manual pairing address search started");
-        var detectCts = new CancellationTokenSource();
-        _manualPairingDetectCts = detectCts;
-        var token = detectCts.Token;
+        CancelManualPairingDetect("manual pairing address search restarted");
+        var detectScope = new CancellationScope();
+        _manualPairingDetectScope = detectScope;
+        var token = detectScope.Token;
         _isManualPairingDetectInProgress = true;
 
         try
@@ -621,11 +624,7 @@ public sealed partial class WifiPage : Page
         finally
         {
             _isManualPairingDetectInProgress = false;
-            if (ReferenceEquals(_manualPairingDetectCts, detectCts))
-            {
-                detectCts.Dispose();
-                _manualPairingDetectCts = null;
-            }
+            ReleaseScope(ref _manualPairingDetectScope, detectScope);
         }
     }
 
@@ -647,7 +646,7 @@ public sealed partial class WifiPage : Page
             return;
         }
 
-        CancellationTokenSource? pairConnectCts = null;
+        CancellationScope? pairConnectScope = null;
 
         try
         {
@@ -662,9 +661,9 @@ public sealed partial class WifiPage : Page
             CancelQrPairingAttempt("manual pairing started");
             CancelManualPairingDetect("manual pairing started");
             CancelManualPairConnect("manual pairing restarted");
-            pairConnectCts = new CancellationTokenSource();
-            _manualPairConnectCts = pairConnectCts;
-            var token = pairConnectCts.Token;
+            pairConnectScope = new CancellationScope();
+            _manualPairConnectScope = pairConnectScope;
+            var token = pairConnectScope.Token;
             _isManualPairingInProgress = true;
 
             ShowMessage($"Выполняю сопряжение с {endpoint}...", InfoBarSeverity.Informational);
@@ -715,11 +714,7 @@ public sealed partial class WifiPage : Page
         finally
         {
             _isManualPairingInProgress = false;
-            if (pairConnectCts != null && ReferenceEquals(_manualPairConnectCts, pairConnectCts))
-            {
-                pairConnectCts.Dispose();
-                _manualPairConnectCts = null;
-            }
+            ReleaseScope(ref _manualPairConnectScope, pairConnectScope);
         }
     }
 
@@ -762,79 +757,90 @@ public sealed partial class WifiPage : Page
         }
     }
 
-    private CancellationTokenSource? _qrCts;
-    private CancellationTokenSource? _manualPairingDetectCts;
-    private CancellationTokenSource? _manualPairConnectCts;
+    private CancellationScope? _qrScope;
+    private CancellationScope? _manualPairingDetectScope;
+    private CancellationScope? _manualPairConnectScope;
 
     private void StartAutoPairing()
     {
-        _qrRefreshTimer?.Start();
         RegenerateQr(showWaitingMessage: true);
+    }
+
+    private bool HasVisibleMatchingQrPairingService() =>
+        QrPairingLifecyclePolicy.HasMatchingPairingService(_snapshot?.MdnsServices, _activeQrServiceName);
+
+    private bool ShouldAutoRefreshQrNow() =>
+        QrPairingLifecyclePolicy.ShouldAutoRefreshQr(
+            _qrGeneratedAtUtc,
+            DateTimeOffset.UtcNow,
+            _isQrPairingInProgress,
+            _isManualPairingInProgress,
+            _isManualPairingDetectInProgress,
+            HasVisibleMatchingQrPairingService());
+
+    private void RestartQrRefreshTimer()
+    {
+        _qrRefreshTimer.Stop();
+        _qrRefreshTimer.Start();
+    }
+
+    private static void ReleaseScope(ref CancellationScope? slot, CancellationScope? scope)
+    {
+        if (scope is null)
+        {
+            return;
+        }
+
+        if (scope.Release())
+        {
+            Interlocked.CompareExchange(ref slot, null, scope);
+        }
     }
 
     private void CancelQrPairingAttempt(string reason)
     {
-        var cts = _qrCts;
-        if (cts == null)
+        _qrGenerationGate.Invalidate();
+        var scope = Interlocked.Exchange(ref _qrScope, null);
+        _activeQrServiceName = null;
+        _isQrPairingInProgress = false;
+        if (scope == null)
         {
             return;
         }
 
-        _qrCts = null;
-        _isQrPairingInProgress = false;
         App.Service.LogWifiTrace("wifi-ui", "Отменяю текущую QR/pairing попытку.", $"reason={reason}");
-        try
-        {
-            cts.Cancel();
-        }
-        catch (ObjectDisposedException)
-        {
-            // The source may already be disposed by a completed UI flow.
-        }
+        scope.Cancel();
     }
 
     private void CancelManualPairingDetect(string reason)
     {
-        var cts = _manualPairingDetectCts;
-        if (cts == null)
+        var scope = Interlocked.Exchange(ref _manualPairingDetectScope, null);
+        _isManualPairingDetectInProgress = false;
+        if (scope == null)
         {
             return;
         }
 
-        _manualPairingDetectCts = null;
-        _isManualPairingDetectInProgress = false;
         App.Service.LogWifiTrace("wifi-ui", "Отменяю автопоиск pairing-адреса.", $"reason={reason}");
-        try
-        {
-            cts.Cancel();
-        }
-        catch (ObjectDisposedException)
-        {
-        }
+        scope.Cancel();
     }
 
     private void CancelManualPairConnect(string reason)
     {
-        var cts = _manualPairConnectCts;
-        if (cts == null)
+        var scope = Interlocked.Exchange(ref _manualPairConnectScope, null);
+        _isManualPairingInProgress = false;
+        if (scope == null)
         {
             return;
         }
 
-        _manualPairConnectCts = null;
-        _isManualPairingInProgress = false;
         App.Service.LogWifiTrace("wifi-ui", "Отменяю ручное pairing/connect.", $"reason={reason}");
-        try
-        {
-            cts.Cancel();
-        }
-        catch (ObjectDisposedException)
-        {
-        }
+        scope.Cancel();
     }
 
     private void RegenerateQrButton_Click(object sender, RoutedEventArgs e)
     {
+        MirrlyMotion.AnimateIconSpinOnce(RegenerateQrIcon);
         CancelManualPairingDetect("QR regenerated");
         CancelManualPairConnect("QR regenerated");
         _isQrPairingInProgress = false;
@@ -850,15 +856,19 @@ public sealed partial class WifiPage : Page
     private async Task RegenerateQrAsync(bool showWaitingMessage = false)
     {
         CancelQrPairingAttempt("QR regenerated");
-        _qrCts = new CancellationTokenSource();
-        var token = _qrCts.Token;
-        _qrGeneratedAtUtc = DateTimeOffset.UtcNow;
-        UpdateQrCountdown();
-        StartQrCountdownRendering();
+        var generation = _qrGenerationGate.BeginNext();
+        var scope = new CancellationScope();
+        _qrScope = scope;
+        var token = scope.Token;
 
         var serviceName = App.Service.NewRandomToken(10);
         var password = App.Service.NewRandomNumericToken(6); // MUST be 6 digits for Android
         var payload = $"WIFI:T:ADB;S:{serviceName};P:{password};;";
+        _activeQrServiceName = serviceName;
+        _qrGeneratedAtUtc = DateTimeOffset.UtcNow;
+        RestartQrRefreshTimer();
+        UpdateQrCountdown();
+        StartQrCountdownRendering();
         App.Service.LogWifiTrace("wifi-ui", "Сгенерирован новый QR pairing payload.", $"service={serviceName}");
 
         try
@@ -866,116 +876,281 @@ public sealed partial class WifiPage : Page
             QrStatusText.Text = "Подготовка кода...";
             QrProgressBar.Visibility = Visibility.Visible;
 
-            await UpdateQrCodeAsync(payload, token);
+            var applied = await UpdateQrCodeAsync(payload, generation, token);
+            if (!applied || !_qrGenerationGate.IsCurrent(generation, token))
+            {
+                return;
+            }
+
             QrStatusText.Text = "Готов к сканированию";
             QrProgressBar.Visibility = Visibility.Collapsed;
 
-            // Automation task
+            if (!scope.TryAcquire())
+            {
+                return;
+            }
+
+            // Automation task holds its own scope lease and passes CancellationToken.None to Task.Run
+            // so the finally block still runs and releases/disposes the CTS if cancelled before scheduling.
             _ = Task.Run(async () => {
                 try {
-                    if (showWaitingMessage)
+                    if (token.IsCancellationRequested || !_qrGenerationGate.IsCurrent(generation, token))
                     {
-                        DispatcherQueue.TryEnqueue(() => ShowMessage("Ожидание сканирования QR-кода...", InfoBarSeverity.Informational));
+                        return;
                     }
 
-                    var pairSvc = await App.Service.AdbMdnsWaitAsync("_adb-tls-pairing._tcp", serviceName, 120, token);
-                    if (pairSvc == null) return;
+                    if (showWaitingMessage)
+                    {
+                        DispatcherQueue.TryEnqueue(() =>
+                        {
+                            if (_qrGenerationGate.IsCurrent(generation, token))
+                            {
+                                ShowMessage("Ожидание сканирования QR-кода...", InfoBarSeverity.Informational);
+                            }
+                        });
+                    }
+
+                    var pairSvc = await App.Service.AdbMdnsWaitAsync("_adb-tls-pairing._tcp", serviceName, QrPairingLifecyclePolicy.MdnsWaitTimeoutSeconds, token);
+                    if (pairSvc == null)
+                    {
+                        if (_qrGenerationGate.IsCurrent(generation, token))
+                        {
+                            DispatcherQueue.TryEnqueue(() =>
+                            {
+                                if (_qrGenerationGate.IsCurrent(generation, token) && ShouldAutoRefreshQrNow())
+                                {
+                                    RegenerateQr(showWaitingMessage: false);
+                                }
+                            });
+                        }
+
+                        return;
+                    }
+
+                    if (!_qrGenerationGate.IsCurrent(generation, token))
+                    {
+                        return;
+                    }
 
                     _isQrPairingInProgress = true;
 
                     DispatcherQueue.TryEnqueue(() => {
+                        if (!_qrGenerationGate.IsCurrent(generation, token))
+                        {
+                            return;
+                        }
+
+                        _qrRefreshTimer.Stop();
                         QrStatusText.Text = "Связываюсь...";
                         ShowMessage($"Телефон обнаружен! Выполняю сопряжение...", InfoBarSeverity.Informational);
                     });
 
                     var pairOk = await App.Service.AdbPairAsync(pairSvc.Endpoint, password, token);
                     token.ThrowIfCancellationRequested();
+                    if (!_qrGenerationGate.IsCurrent(generation, token))
+                    {
+                        return;
+                    }
+
                     if (!pairOk) {
                         _isQrPairingInProgress = false;
                         DispatcherQueue.TryEnqueue(() => {
+                            if (!_qrGenerationGate.IsCurrent(generation, token))
+                            {
+                                return;
+                            }
+
                             QrStatusText.Text = "Ошибка сопряжения.";
                             ShowMessage("Ошибка сопряжения. Попробуйте обновить код.", InfoBarSeverity.Error, source: "Wi-Fi QR pairing");
+                            _qrGeneratedAtUtc = DateTimeOffset.UtcNow;
+                            RestartQrRefreshTimer();
                         });
                         return;
                     }
 
                     DispatcherQueue.TryEnqueue(() => {
+                        if (!_qrGenerationGate.IsCurrent(generation, token))
+                        {
+                            return;
+                        }
+
                         QrStatusText.Text = "Подключаюсь...";
                         ShowMessage("Сопряжение успешно! Устанавливаю соединение...", InfoBarSeverity.Informational);
                     });
 
-                    DispatcherQueue.TryEnqueue(() => ShowMessage("Ожидаю основной Wi-Fi порт устройства...", InfoBarSeverity.Informational));
+                    DispatcherQueue.TryEnqueue(() =>
+                    {
+                        if (_qrGenerationGate.IsCurrent(generation, token))
+                        {
+                            ShowMessage("Ожидаю основной Wi-Fi порт устройства...", InfoBarSeverity.Informational);
+                        }
+                    });
                     var connectOutcome = await App.Service.ConnectAfterPairingAsync(pairSvc.Endpoint, cancellationToken: token);
                     token.ThrowIfCancellationRequested();
+                    if (!_qrGenerationGate.IsCurrent(generation, token))
+                    {
+                        return;
+                    }
 
                     if (!connectOutcome.Succeeded)
                     {
-                        DispatcherQueue.TryEnqueue(() => ShowMessage(connectOutcome.Message, InfoBarSeverity.Warning, source: "Wi-Fi QR connect"));
+                        DispatcherQueue.TryEnqueue(() =>
+                        {
+                            if (_qrGenerationGate.IsCurrent(generation, token))
+                            {
+                                ShowMessage(connectOutcome.Message, InfoBarSeverity.Warning, source: "Wi-Fi QR connect");
+                            }
+                        });
                     }
 
                     if (connectOutcome.Succeeded) {
                         var connectedEndpoint = connectOutcome.Endpoint;
                         await App.Service.RunAdbSyncScriptAsync(force: true, waitSeconds: 10, endpoint: connectedEndpoint, cancellationToken: token);
+                        if (!_qrGenerationGate.IsCurrent(generation, token))
+                        {
+                            return;
+                        }
+
                         await RunOnUiThreadAsync(async () => {
+                            if (!_qrGenerationGate.IsCurrent(generation, token))
+                            {
+                                return;
+                            }
+
                             QrStatusText.Text = "Успешно!";
                             ShowMessage("Устройство подключено по Wi-Fi!", InfoBarSeverity.Success);
+                            _qrRefreshTimer.Stop();
+                            StopQrCountdownRendering();
+                            UpdateQrFrameProgress(1);
 
                             await RefreshUntilConnectedAsync(connectedEndpoint, token);
                         });
-                        _isQrPairingInProgress = false;
+                        if (_qrGenerationGate.IsCurrent(generation, token))
+                        {
+                            _isQrPairingInProgress = false;
+                        }
                     } else {
-                        _isQrPairingInProgress = false;
-                        DispatcherQueue.TryEnqueue(() => ShowMessage("Не удалось установить соединение после сопряжения.", InfoBarSeverity.Warning));
+                        if (_qrGenerationGate.IsCurrent(generation, token))
+                        {
+                            _isQrPairingInProgress = false;
+                        }
+
+                        DispatcherQueue.TryEnqueue(() =>
+                        {
+                            if (!_qrGenerationGate.IsCurrent(generation, token))
+                            {
+                                return;
+                            }
+
+                            ShowMessage("Не удалось установить соединение после сопряжения.", InfoBarSeverity.Warning);
+                            _qrGeneratedAtUtc = DateTimeOffset.UtcNow;
+                            RestartQrRefreshTimer();
+                        });
                     }
-                } catch (OperationCanceledException) when (token.IsCancellationRequested) {
+                } catch (OperationCanceledException) when (token.IsCancellationRequested || !_qrGenerationGate.IsCurrent(generation, token)) {
                     // QR regeneration and navigation cancel the previous pairing attempt intentionally.
-                    _isQrPairingInProgress = false;
+                    if (_qrGenerationGate.IsCurrent(generation, token))
+                    {
+                        _isQrPairingInProgress = false;
+                    }
                 } catch (Exception ex) {
+                    if (!_qrGenerationGate.IsCurrent(generation, token))
+                    {
+                        return;
+                    }
+
                     _isQrPairingInProgress = false;
-                    DispatcherQueue.TryEnqueue(() => ShowMessage(
-                        $"Ошибка автоматизации: {ex.Message}",
-                        InfoBarSeverity.Error,
-                        ex,
-                        "Wi-Fi QR automation"));
+                    DispatcherQueue.TryEnqueue(() =>
+                    {
+                        if (!_qrGenerationGate.IsCurrent(generation, token))
+                        {
+                            return;
+                        }
+
+                        ShowMessage(
+                            $"Ошибка автоматизации: {ex.Message}",
+                            InfoBarSeverity.Error,
+                            ex,
+                            "Wi-Fi QR automation");
+                        _qrGeneratedAtUtc = DateTimeOffset.UtcNow;
+                        RestartQrRefreshTimer();
+                    });
                 }
-            }, token);
+                finally
+                {
+                    ReleaseScope(ref _qrScope, scope);
+                }
+            }, CancellationToken.None);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested || !_qrGenerationGate.IsCurrent(generation, token))
+        {
+            // Superseded or cancelled QR generation must not overwrite newer UI state.
         }
         catch (Exception ex)
         {
+            if (!_qrGenerationGate.IsCurrent(generation, token))
+            {
+                return;
+            }
+
             QrStatusText.Text = "Ошибка генерации";
             ShowMessage($"QR Error: {ex.Message}", InfoBarSeverity.Error, ex, "Wi-Fi QR generation");
         }
+        finally
+        {
+            ReleaseScope(ref _qrScope, scope);
+        }
     }
 
-    private async Task UpdateQrCodeAsync(string payload, CancellationToken cancellationToken)
+    private async Task<bool> UpdateQrCodeAsync(string payload, long generation, CancellationToken cancellationToken)
     {
-        using var generator = new QRCodeGenerator();
-        using var data = generator.CreateQrCode(payload, QRCodeGenerator.ECCLevel.M);
-        using var qrCode = new PngByteQRCode(data);
-        var pngBytes = qrCode.GetGraphic(20);
+        if (!_qrGenerationGate.IsCurrent(generation, cancellationToken))
+        {
+            return false;
+        }
+
+        var pngBytes = await Task.Run(() => GenerateQrPngBytes(payload), cancellationToken);
+        if (!_qrGenerationGate.IsCurrent(generation, cancellationToken))
+        {
+            return false;
+        }
 
         using var stream = new InMemoryRandomAccessStream();
-        await stream.WriteAsync(pngBytes.AsBuffer());
+        await stream.WriteAsync(pngBytes.AsBuffer()).AsTask(cancellationToken);
+        if (!_qrGenerationGate.IsCurrent(generation, cancellationToken))
+        {
+            return false;
+        }
+
         stream.Seek(0);
 
         var imageSource = new BitmapImage();
-        await imageSource.SetSourceAsync(stream);
-        QrImage.Source = imageSource;
+        await imageSource.SetSourceAsync(stream).AsTask(cancellationToken);
+
+        return _qrGenerationGate.TryCommit(
+            generation,
+            cancellationToken,
+            imageSource,
+            source =>
+            {
+                QrImage.Source = source;
+                MirrlyMotion.AnimateReveal(QrImage, fromY: 0f, fromScale: 0.94f, durationMs: 180);
+            });
     }
+
+    private static byte[] GenerateQrPngBytes(string payload) =>
+        MirrlyQrCodeRenderer.RenderWifiPairingQrPng(payload, pixelSize: 440);
 
     private Microsoft.UI.Xaml.Media.Brush GetBrush(string key) =>
         (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[key];
 
     private void UpdateQrCountdown()
     {
-        if (_isQrPairingInProgress)
-        {
-            UpdateQrFrameProgress(1);
-            return;
-        }
-
-        var elapsed = DateTimeOffset.UtcNow - _qrGeneratedAtUtc;
-        var progress = Math.Clamp(elapsed.TotalMilliseconds / QrRefreshInterval.TotalMilliseconds, 0, 1);
+        var progress = QrPairingLifecyclePolicy.ComputeCountdownProgress(
+            _qrGeneratedAtUtc,
+            DateTimeOffset.UtcNow,
+            _isQrPairingInProgress,
+            HasVisibleMatchingQrPairingService());
 
         UpdateQrFrameProgress(progress);
     }
@@ -1168,7 +1343,9 @@ public sealed partial class WifiPage : Page
     private string? _preferredWifiHost;
     private bool _isRefreshing;
     private bool _isLaunchingWifiSession;
-    private bool _isQrPairingInProgress;
+    private readonly QrGenerationGate _qrGenerationGate = new();
+    private volatile bool _isQrPairingInProgress;
+    private volatile string? _activeQrServiceName;
     private bool _isManualPairingDetectInProgress;
     private bool _isManualPairingInProgress;
     private DateTimeOffset _qrGeneratedAtUtc = DateTimeOffset.UtcNow;

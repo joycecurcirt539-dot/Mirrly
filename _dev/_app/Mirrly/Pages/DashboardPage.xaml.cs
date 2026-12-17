@@ -2,13 +2,12 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Animation;
 using Mirrly.Models;
 using Mirrly.Services;
 using System.Collections.ObjectModel;
 using System.Text;
-using Windows.Foundation;
 using Windows.ApplicationModel.DataTransfer;
+using Windows.Foundation;
 using Windows.System;
 using WinRT.Interop;
 
@@ -16,17 +15,16 @@ namespace Mirrly.Pages;
 
 public sealed partial class DashboardPage : Page
 {
-    private const string EmptyLaunchConsoleStatus = "После первой попытки запуска здесь появится диагностический вывод.";
-    private const string EmptyLaunchConsoleText = "Здесь появится понятный журнал запуска: что Mirrly сделал, чем ответил ADB/native runtime и где искать причину, если запуск не удался.";
-    private const string EmptyPreviewStatus = "После запуска Mirrly подключит экран Android-телефона сюда.";
-    private const string EmptyPreviewPlaceholder = "Экран телефона появится здесь после успешного запуска.";
-    private const double ExpandedControlPanelWidth = 360;
+    private const string EmptyLaunchConsoleStatus = "Готов к запуску";
+    private const string EmptyLaunchConsoleText = "Подробности запуска появятся после старта выбранного профиля.";
+    private const string EmptyPreviewPlaceholder = "Подключение экрана...";
+    private const double ExpandedControlPanelWidth = 332;
     private const double CompactControlPanelWidth = 0;
     private const double DefaultPhoneAspectRatio = 1080d / 2400d;
     private const double MinimumPhoneViewportHeight = 360;
     private const double MaximumPhoneViewportHeight = 760;
     private const double MinimumPhoneViewportWidth = 190;
-    private const double MaximumPhoneViewportWidth = 430;
+    private const double MaximumPhoneViewportWidth = 420;
     private const int AndroidKeycodeBack = 4;
     private const int AndroidKeycodeHome = 3;
     private const int AndroidKeycodeAppSwitch = 187;
@@ -43,8 +41,10 @@ public sealed partial class DashboardPage : Page
     private bool _isRefreshingActiveSession;
     private bool _isLaunchingProfile;
     private bool _isUpdatingPreviewBounds;
+    private bool _isConnectingUsb;
     private bool _preferEmbeddedPreview = true;
     private bool _phonePreviewVisible;
+    private bool _isLaunchConsoleExpanded;
     private string _launchConsoleStatus = EmptyLaunchConsoleStatus;
     private string _launchConsoleText = EmptyLaunchConsoleText;
     private PreviewHostBounds? _lastPreviewBounds;
@@ -79,7 +79,6 @@ public sealed partial class DashboardPage : Page
         };
         _sessionTimer.Tick += async (_, _) => await RefreshActiveSessionAsync();
 
-        UpdateSensitiveToggleUi();
         RefreshLaunchConsole();
         ResetPhonePreviewUi();
     }
@@ -95,9 +94,10 @@ public sealed partial class DashboardPage : Page
         _sessionTimer.Start();
         if (App.LaunchJournal.LastOutcome is { } launchOutcome)
         {
-            UpdateLaunchConsole(launchOutcome);
+            UpdateLaunchConsole(launchOutcome, expandOnFailure: false);
         }
 
+        _ = RefreshProfileCardMetadataAsync();
         _ = RefreshActiveSessionAsync();
     }
 
@@ -124,12 +124,99 @@ public sealed partial class DashboardPage : Page
 
     private async void DashboardPage_Loaded(object sender, RoutedEventArgs e)
     {
+        await RefreshProfileCardMetadataAsync();
         await RefreshAsync();
+        if (!App.Platform.SessionBackend.IsAvailable)
+        {
+            ShowMessage(App.Platform.SessionBackend.Details, InfoBarSeverity.Warning);
+        }
+    }
+
+    private async Task RefreshProfileCardMetadataAsync()
+    {
+        try
+        {
+            var sections = await App.Service.ReadProductIniAsync();
+            LaunchStandardMetaText.Text = FormatProfileMetaSummary(
+                App.Service.GetEffectiveProductSectionSettings(MirrlyProfileCatalog.BalanceId, sections),
+                defaultSummary: "H.264 · 60 FPS · 10 Мбит/с");
+            LaunchMaxQualityMetaText.Text = FormatProfileMetaSummary(
+                App.Service.GetEffectiveProductSectionSettings(MirrlyProfileCatalog.MaxQualityId, sections),
+                defaultSummary: "H.265 · 120 FPS · 24 Мбит/с");
+            LaunchLowLatencyMetaText.Text = FormatProfileMetaSummary(
+                App.Service.GetEffectiveProductSectionSettings(MirrlyProfileCatalog.LowLatencyId, sections),
+                defaultSummary: "H.265 · 120 FPS · 6 Мбит/с");
+        }
+        catch
+        {
+            // Keep existing metadata strings on transient read failure.
+        }
+    }
+
+    private static string FormatProfileMetaSummary(
+        IReadOnlyDictionary<string, string> settings,
+        string defaultSummary)
+    {
+        var videoEnabled = !settings.TryGetValue("video.enabled", out var ve) ||
+            !string.Equals(ve.Trim(), "false", StringComparison.OrdinalIgnoreCase);
+        if (!videoEnabled)
+        {
+            return "Только звук (без видео)";
+        }
+
+        var parts = new List<string>(4);
+        if (settings.TryGetValue("video.codec", out var codec) && !string.IsNullOrWhiteSpace(codec))
+        {
+            parts.Add(codec.Trim().ToLowerInvariant() switch
+            {
+                "h264" => "H.264",
+                "h265" => "H.265",
+                "av1" => "AV1",
+                _ => codec.Trim().ToUpperInvariant(),
+            });
+        }
+        else
+        {
+            parts.Add("Авто-кодек");
+        }
+
+        if (settings.TryGetValue("video.max_fps", out var fps) && !string.IsNullOrWhiteSpace(fps))
+        {
+            parts.Add(fps.Trim() == "0" ? "Без лимита FPS" : $"{fps.Trim()} FPS");
+        }
+
+        if (settings.TryGetValue("video.bit_rate", out var bitrate) && !string.IsNullOrWhiteSpace(bitrate))
+        {
+            var trimmed = bitrate.Trim();
+            if (trimmed.EndsWith("M", StringComparison.OrdinalIgnoreCase))
+            {
+                parts.Add($"{trimmed[..^1]} Мбит/с");
+            }
+            else if (trimmed.EndsWith("K", StringComparison.OrdinalIgnoreCase))
+            {
+                parts.Add($"{trimmed[..^1]} Кбит/с");
+            }
+            else
+            {
+                parts.Add(trimmed);
+            }
+        }
+
+        var audioDisabled = (settings.TryGetValue("audio.enabled", out var ae) &&
+            string.Equals(ae.Trim(), "false", StringComparison.OrdinalIgnoreCase)) ||
+            (settings.TryGetValue("audio.muted", out var am) &&
+            string.Equals(am.Trim(), "true", StringComparison.OrdinalIgnoreCase));
+        if (audioDisabled)
+        {
+            parts.Add("без звука");
+        }
+
+        return parts.Count == 0 ? defaultSummary : string.Join(" · ", parts);
     }
 
     private void LaunchJournal_Updated(object? sender, LaunchOutcome outcome)
     {
-        DispatcherQueue.TryEnqueue(() => UpdateLaunchConsole(outcome));
+        DispatcherQueue.TryEnqueue(() => UpdateLaunchConsole(outcome, expandOnFailure: !outcome.Succeeded));
     }
 
     private async Task RefreshAsync(bool forceExternalSync = false)
@@ -143,18 +230,14 @@ public sealed partial class DashboardPage : Page
         try
         {
             _snapshot = await App.Service.SynchronizeAdbAsync(forceExternalSync: forceExternalSync);
-            OverallStatusText.Text = $"ADB видит {_snapshot.OnlineDeviceCount} Android-устройств ({_snapshot.UsbDeviceCount} USB, {_snapshot.NetworkDeviceCount} Wi‑Fi)";
+            OverallStatusText.Text = _snapshot.OnlineDeviceCount == 0
+                ? "Подключённых устройств не найдено"
+                : $"Найдено устройств: {_snapshot.OnlineDeviceCount} ({_snapshot.UsbDeviceCount} USB · {_snapshot.NetworkDeviceCount} Wi‑Fi)";
 
             var selectedIdentity = GetSelectedDevice()?.StableIdentity;
             SyncDevices(_snapshot.Devices);
 
-            if (_devices.Count > 0)
-            {
-                DevicesListView.SelectedItem =
-                    _devices.FirstOrDefault(device => device.StableIdentity.Equals(selectedIdentity, StringComparison.OrdinalIgnoreCase)) ??
-                    _devices[0];
-            }
-
+            DevicesListView.SelectedItem = DeviceSelectionResolver.ResolveListSelection(_devices, selectedIdentity);
             UpdateSelectedDeviceCaption();
         }
         catch (Exception ex)
@@ -202,8 +285,18 @@ public sealed partial class DashboardPage : Page
         if (_devices.Count == 0)
         {
             DevicesListView.SelectedItem = null;
+            DevicesListView.Visibility = Visibility.Collapsed;
+            DashboardDevicesEmptyState.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            DevicesListView.Visibility = Visibility.Visible;
+            DashboardDevicesEmptyState.Visibility = Visibility.Collapsed;
         }
     }
+
+    private void GoToWifiHubButton_Click(object sender, RoutedEventArgs e) =>
+        MainWindow.Instance.NavigateToTag("wifi");
 
     private static bool SameDevice(DeviceInfo left, DeviceInfo right) =>
         left.StableIdentity.Equals(right.StableIdentity, StringComparison.OrdinalIgnoreCase);
@@ -252,8 +345,7 @@ public sealed partial class DashboardPage : Page
             ActiveSessionTitleText.Text = FormatSensitive(_activeSession.DisplayTitle);
             await EnsurePhoneDisplayInfoAsync();
             ActiveSessionDetailsText.Text = BuildActiveSessionDetailsText(_activeSession, _currentPhoneDisplayInfo);
-            ActiveSessionCard.Visibility = Visibility.Visible;
-            UpdateQuickActionsVisibility();
+            ActiveSessionCard.Visibility = _preferEmbeddedPreview ? Visibility.Collapsed : Visibility.Visible;
             await UpdatePhonePreviewAsync(forcePreviewAnimation);
         }
         catch (Exception ex)
@@ -273,75 +365,145 @@ public sealed partial class DashboardPage : Page
         var device = GetSelectedDevice();
         if (device != null)
         {
-            CurrentDeviceText.Text = device.DisplayTitle;
-            SelectedDeviceLine2Text.Text = $"ADB: {FormatSensitive(device.SerialSummary)}";
-            SelectedDeviceLine3Text.Text = BuildSelectedDeviceDetails(device);
+            CurrentDeviceText.Text = device.FriendlyModelName;
+            SelectedDeviceLine2Text.Text = FormatSensitive(device.SerialSummary);
+        }
+        else if (_devices.Count > 1)
+        {
+            CurrentDeviceText.Text = $"Выберите телефон ({_devices.Count})";
+            SelectedDeviceLine2Text.Text = "Несколько устройств подключено одновременно.";
         }
         else
         {
             CurrentDeviceText.Text = "Устройство не выбрано";
             SelectedDeviceLine2Text.Text = _snapshot?.LastDevice is not null
-                ? $"Последнее устройство: {FormatSensitive(_snapshot.LastDevice.Endpoint)}"
-                : "Выберите Android-телефон в списке слева.";
-            SelectedDeviceLine3Text.Text = "После выбора станут доступны запуск трансляции и снимки.";
+                ? $"Последний: {FormatSensitive(_snapshot.LastDevice.Endpoint)}"
+                : "Подключите телефон по USB или Wi‑Fi.";
         }
 
-        var hasOnlineDevice = device?.Status.Equals("device", StringComparison.OrdinalIgnoreCase) == true;
+        var hasOnlineDevice = DeviceSelectionResolver.IsOnlineDevice(device);
         var hasScreenshotTarget = !string.IsNullOrWhiteSpace(GetCommandTargetSerial());
         LaunchStandardBtn.IsEnabled = hasOnlineDevice;
         LaunchMaxQualityBtn.IsEnabled = hasOnlineDevice;
         LaunchLowLatencyBtn.IsEnabled = hasOnlineDevice;
         CaptureScreenshotBtn.IsEnabled = hasScreenshotTarget;
-        UpdateQuickActionsVisibility();
+        UpdateUsbHintBanner();
+    }
+
+    private void UpdateUsbHintBanner()
+    {
+        var selected = GetSelectedDevice();
+        if (selected is not null && DeviceSelectionResolver.IsOnlineDevice(selected))
+        {
+            UsbHintInfoBar.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        if (selected is null && _devices.Any(DeviceSelectionResolver.IsOnlineDevice))
+        {
+            UsbHintInfoBar.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var usbDevice = selected is { IsNetworkDevice: false }
+            ? selected
+            : _devices.FirstOrDefault(static item => !item.IsNetworkDevice && !DeviceSelectionResolver.IsOnlineDevice(item));
+
+        if (usbDevice is not null)
+        {
+            var status = usbDevice.Status.Trim().ToLowerInvariant();
+            if (status == "unauthorized")
+            {
+                UsbHintInfoBar.Severity = InfoBarSeverity.Warning;
+                UsbHintInfoBar.Title = "Подтвердите отладку по USB";
+                UsbHintInfoBar.Message = "Разблокируйте телефон, нажмите «Разрешить отладку» и «Подключить USB».";
+                UsbHintInfoBar.Visibility = Visibility.Visible;
+                return;
+            }
+
+            if (status == "offline")
+            {
+                UsbHintInfoBar.Severity = InfoBarSeverity.Warning;
+                UsbHintInfoBar.Title = "USB-устройство offline";
+                UsbHintInfoBar.Message = "Нажмите «Подключить USB» или переключите режим USB на «Передача файлов».";
+                UsbHintInfoBar.Visibility = Visibility.Visible;
+                return;
+            }
+
+            if (!DeviceSelectionResolver.IsOnlineDevice(usbDevice))
+            {
+                UsbHintInfoBar.Severity = InfoBarSeverity.Warning;
+                UsbHintInfoBar.Title = $"USB: {usbDevice.StatusLabel}";
+                UsbHintInfoBar.Message = "Включите отладку и нажмите «Подключить USB».";
+                UsbHintInfoBar.Visibility = Visibility.Visible;
+                return;
+            }
+        }
+
+        UsbHintInfoBar.Visibility = Visibility.Collapsed;
     }
 
     private async Task LaunchSelectedAsync(string profileId)
     {
         if (_isLaunchingProfile)
         {
-            ShowMessage("Запуск уже идет. Подождите, пока Mirrly закончит текущую попытку.", InfoBarSeverity.Informational);
+            ShowMessage("Запуск уже выполняется.", InfoBarSeverity.Informational);
             return;
         }
 
         _isLaunchingProfile = true;
         try
         {
-            var device = GetSelectedDevice();
-            if (device is null)
-            {
-                if (_devices.Count == 0)
-                {
-                    await WaitForRefreshIdleAsync();
-                    await RefreshAsync(forceExternalSync: true);
-                }
+            var profileSnapshot = await App.Platform.Profiles.GetProfileSnapshotAsync(profileId);
+            var preferUsb = profileSnapshot.EffectiveSettings.TryGetValue("use_usb_by_default", out var useUsbValue) &&
+                string.Equals(useUsbValue.Trim(), "true", StringComparison.OrdinalIgnoreCase);
 
-                device = _devices.FirstOrDefault(candidate =>
-                    candidate.Status.Equals("device", StringComparison.OrdinalIgnoreCase));
-                if (device is not null)
-                {
-                    DevicesListView.SelectedItem = device;
-                    UpdateSelectedDeviceCaption();
-                }
+            var resolution = DeviceSelectionResolver.ResolveLaunchTarget(GetSelectedDevice(), _devices, preferUsb);
+            if (resolution.Device is null && _devices.Count == 0)
+            {
+                await WaitForRefreshIdleAsync();
+                await RefreshAsync(forceExternalSync: true);
+                resolution = DeviceSelectionResolver.ResolveLaunchTarget(GetSelectedDevice(), _devices, preferUsb);
             }
 
-            if (device == null)
+            if (resolution.IsAmbiguous)
             {
-                ShowMessage("Нет подключенных устройств. Пожалуйста, подключите телефон.", InfoBarSeverity.Error);
+                ShowMessage(
+                    $"Подключено несколько устройств ({resolution.OnlineDeviceCount}). Выберите нужное слева.",
+                    InfoBarSeverity.Warning);
                 return;
             }
 
-            if (!device.Status.Equals("device", StringComparison.OrdinalIgnoreCase))
+            if (resolution.Device is null)
             {
-                ShowMessage($"Телефон найден, но ADB не готов: {device.Status}. Разрешите отладку на телефоне и обновите список.", InfoBarSeverity.Warning);
+                ShowMessage(
+                    _devices.Count == 0
+                        ? "Нет подключённых устройств."
+                        : "Нет готовых устройств ADB.",
+                    _devices.Count == 0 ? InfoBarSeverity.Error : InfoBarSeverity.Warning);
                 return;
             }
 
+            var device = resolution.Device;
+            if (resolution.AutoSelected)
+            {
+                DevicesListView.SelectedItem = device;
+                UpdateSelectedDeviceCaption();
+            }
+
+            if (!DeviceSelectionResolver.IsOnlineDevice(device))
+            {
+                ShowMessage($"Телефон не готов: {device.Status}.", InfoBarSeverity.Warning);
+                return;
+            }
+
+            var targetSerial = DeviceSelectionResolver.ResolveLaunchSerial(device, preferUsb);
             var profileLabel = MirrlyProfileCatalog.GetUserLabel(profileId);
             _preferEmbeddedPreview = true;
-            ShowMessage($"Запускаю {profileLabel} и проверяю, что сессия не завершилась мгновенно...", InfoBarSeverity.Informational);
-            var outcome = await App.Platform.Sessions.LaunchProfileAsync(profileId, device.Serial);
+            ShowMessage($"Запуск «{profileLabel}»...", InfoBarSeverity.Informational);
+            var outcome = await App.Platform.Sessions.LaunchProfileAsync(profileId, targetSerial);
             App.LaunchJournal.Record(outcome);
-            UpdateLaunchConsole(outcome);
+            UpdateLaunchConsole(outcome, expandOnFailure: !outcome.Succeeded);
             ShowMessage(
                 outcome.Message,
                 outcome.Succeeded ? InfoBarSeverity.Success : InfoBarSeverity.Error,
@@ -352,22 +514,18 @@ public sealed partial class DashboardPage : Page
 
             if (outcome.Succeeded && _activeSession is null)
             {
-                _launchConsoleStatus = "Native session стартовала, но экран телефона пока не найден.";
-                _launchConsoleText = BuildLaunchConsoleText(outcome) +
-                    Environment.NewLine +
-                    "Что это значит: Mirrly смог запустить native-сессию, но пока не увидел активный экран телефона. Обычно стоит проверить разрешение ADB на телефоне и строки технических деталей ниже.";
+                _launchConsoleStatus = "Сессия стартовала, но экран телефона пока не подключился.";
+                _launchConsoleText = BuildLaunchConsoleText(outcome);
+                SetLaunchConsoleExpanded(true);
                 RefreshLaunchConsole();
-
-                ShowMessage(
-                    "Native session стартовала, но экран телефона пока не найден. Смотри журнал запуска ниже.",
-                    InfoBarSeverity.Warning,
-                    source: $"{profileLabel} launch");
+                ShowMessage("Сессия стартовала, но экран пока не найден.", InfoBarSeverity.Warning, source: $"{profileLabel} launch");
             }
         }
         catch (Exception ex)
         {
-            _launchConsoleStatus = "Mirrly поймал исключение во время запуска.";
+            _launchConsoleStatus = "Ошибка запуска трансляции.";
             _launchConsoleText = BuildExceptionLaunchConsoleText(ex);
+            SetLaunchConsoleExpanded(true);
             RefreshLaunchConsole();
             ShowMessage($"Запуск не удался: {ex.Message}", InfoBarSeverity.Error, ex, "Profile launch");
         }
@@ -398,10 +556,9 @@ public sealed partial class DashboardPage : Page
         UpdatePhoneDisplayToggleUi();
         UpdatePhoneViewportLayout();
 
-        PhonePreviewCard.Visibility = Visibility.Visible;
-
         if (_preferEmbeddedPreview)
         {
+            PhonePreviewCard.Visibility = Visibility.Visible;
             SetEmbeddedLayoutActive(true);
             EmbedPhoneWindowButton.Visibility = Visibility.Collapsed;
             EmbedActiveSessionButton.Visibility = Visibility.Collapsed;
@@ -410,8 +567,8 @@ public sealed partial class DashboardPage : Page
                 ? Visibility.Visible
                 : Visibility.Collapsed;
             PhonePreviewPlaceholderText.Text = _activeSession.SupportsEmbeddedVideoSurface
-                ? "Mirrly подключает D3D11 renderer к WinUI video surface."
-                : "Mirrly держит здесь совместимый режим предпросмотра.";
+                ? "Подключение экрана..."
+                : "Совместимый режим предпросмотра.";
             PhonePreviewPlaceholderPanel.Visibility = Visibility.Visible;
 
             var embedded = _activeSession.SupportsEmbeddedVideoSurface
@@ -426,8 +583,8 @@ public sealed partial class DashboardPage : Page
             }
 
             PhonePreviewPlaceholderText.Text = _activeSession.SupportsEmbeddedVideoSurface
-                ? "Native surface пока не подключился. Mirrly оставляет место под встроенный renderer."
-                : "Совместимый встроенный режим пока не подключился. Mirrly держит место, пока вы не откроете телефон отдельным окном.";
+                ? "Ожидание первого кадра..."
+                : "Откройте экран в отдельном окне, если предпросмотр не подключился.";
             PhonePreviewPlaceholderPanel.Visibility = Visibility.Visible;
             ShowPhonePreviewCard(forceAnimation);
             return;
@@ -455,8 +612,6 @@ public sealed partial class DashboardPage : Page
         EmbedActiveSessionButton.Visibility = Visibility.Visible;
         OpenDetachedPhoneWindowButton.Visibility = Visibility.Collapsed;
         UpdatePhonePreviewText();
-        PhonePreviewPlaceholderText.Text = "Окно телефона вынесено отдельно. Верните его обратно, когда понадобится встроенный режим.";
-        PhonePreviewPlaceholderPanel.Visibility = Visibility.Visible;
         PhonePreviewCard.Visibility = Visibility.Collapsed;
         _phonePreviewVisible = false;
     }
@@ -650,7 +805,7 @@ public sealed partial class DashboardPage : Page
         {
             if (NativeVideoSurfacePanel is not WinRT.IWinRTObject winrtObject)
             {
-                ShowMessage("WinUI video surface не отдал native object reference.", InfoBarSeverity.Warning);
+                ShowMessage("WinUI video surface недоступен.", InfoBarSeverity.Warning);
                 return IntPtr.Zero;
             }
 
@@ -659,7 +814,7 @@ public sealed partial class DashboardPage : Page
         }
         catch (Exception ex)
         {
-            ShowMessage($"WinUI video surface недоступен: {ex.Message}", InfoBarSeverity.Warning, ex, "Native video surface");
+            ShowMessage($"Ошибка видеоповерхности: {ex.Message}", InfoBarSeverity.Warning, ex, "Native video surface");
             _nativeVideoSurfaceHandle = IntPtr.Zero;
         }
 
@@ -681,44 +836,15 @@ public sealed partial class DashboardPage : Page
 
     private void ShowPhonePreviewCard(bool forceAnimation)
     {
+        PhonePreviewCard.Visibility = Visibility.Visible;
+        MirrlyMotion.StartStatusPulse(EmbeddedPreviewLiveDot);
         if (_phonePreviewVisible && !forceAnimation)
         {
-            PhonePreviewCard.Visibility = Visibility.Visible;
-            PhonePreviewCard.Opacity = 1;
-            PhonePreviewCardTranslateTransform.Y = 0;
             return;
         }
 
         _phonePreviewVisible = true;
-        PhonePreviewCard.Visibility = Visibility.Visible;
-        PhonePreviewCard.Opacity = 0;
-        PhonePreviewCardTranslateTransform.Y = 18;
-
-        var storyboard = new Storyboard();
-
-        var fadeAnimation = new DoubleAnimation
-        {
-            From = 0,
-            To = 1,
-            Duration = TimeSpan.FromMilliseconds(260),
-        };
-        Storyboard.SetTarget(fadeAnimation, PhonePreviewCard);
-        Storyboard.SetTargetProperty(fadeAnimation, "Opacity");
-
-        var slideAnimation = new DoubleAnimation
-        {
-            From = 18,
-            To = 0,
-            Duration = TimeSpan.FromMilliseconds(320),
-            EnableDependentAnimation = true,
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-        };
-        Storyboard.SetTarget(slideAnimation, PhonePreviewCardTranslateTransform);
-        Storyboard.SetTargetProperty(slideAnimation, "Y");
-
-        storyboard.Children.Add(fadeAnimation);
-        storyboard.Children.Add(slideAnimation);
-        storyboard.Begin();
+        MirrlyMotion.AnimatePanelReveal(PhonePreviewCard, fromY: 12f, durationMs: 200);
     }
 
     private void ResetPhonePreviewUi()
@@ -731,22 +857,17 @@ public sealed partial class DashboardPage : Page
         _registeredNativeSurfaceSessionId = string.Empty;
         _currentDisplayInfoSerial = string.Empty;
         _currentPhoneDisplayInfo = DeviceDisplayInfo.Empty;
+        MirrlyMotion.StopStatusPulse(EmbeddedPreviewLiveDot);
         NativeVideoSurfacePanel.Visibility = Visibility.Collapsed;
         ReleaseNativeVideoSurfaceHandle();
         SetEmbeddedLayoutActive(false);
         PhonePreviewCard.Visibility = Visibility.Collapsed;
-        PhonePreviewCard.Opacity = 0;
-        PhonePreviewCardTranslateTransform.Y = 18;
-        PhoneSessionSummaryCard.Visibility = Visibility.Collapsed;
-        PhoneSessionSummaryStatusText.Text = EmptyPreviewStatus;
-        PhoneSessionSummaryMetricsText.Text = "Размер и плотность экрана появятся после чтения ADB.";
         PhonePreviewPlaceholderText.Text = EmptyPreviewPlaceholder;
         PhonePreviewPlaceholderPanel.Visibility = Visibility.Visible;
         EmbedPhoneWindowButton.Visibility = Visibility.Collapsed;
         EmbedActiveSessionButton.Visibility = Visibility.Collapsed;
         OpenDetachedPhoneWindowButton.Visibility = Visibility.Visible;
         UpdatePhoneDisplayToggleUi();
-        UpdateQuickActionsVisibility();
         UpdatePhoneViewportLayout();
     }
 
@@ -755,34 +876,10 @@ public sealed partial class DashboardPage : Page
         ControlColumnDefinition.Width = new GridLength(active ? CompactControlPanelWidth : ExpandedControlPanelWidth);
         PhoneColumnDefinition.Width = active ? GridLength.Auto : new GridLength(0);
 
-        ControlPanelTitle.Visibility = active ? Visibility.Collapsed : Visibility.Visible;
-        SelectedDeviceCard.Visibility = Visibility.Collapsed;
-        PrivacyTipCard.Visibility = active ? Visibility.Collapsed : Visibility.Visible;
-        ActiveSessionCard.Visibility = active ? Visibility.Collapsed : ActiveSessionCard.Visibility;
+        ActiveSessionCard.Visibility = !active && _activeSession is not null ? Visibility.Visible : Visibility.Collapsed;
         LaunchCard.Visibility = active ? Visibility.Collapsed : Visibility.Visible;
 
-        LaunchStandardText.Visibility = active ? Visibility.Collapsed : Visibility.Visible;
-        CaptureScreenshotText.Visibility = active ? Visibility.Collapsed : Visibility.Visible;
-
-        LaunchStandardBtn.Padding = active ? new Thickness(0) : new Thickness(20);
-        LaunchStandardBtn.Width = active ? 52 : double.NaN;
-        LaunchStandardBtn.Height = active ? 52 : double.NaN;
-        LaunchStandardBtn.HorizontalAlignment = active ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
-
-        CaptureScreenshotBtn.Padding = active ? new Thickness(0) : new Thickness(14);
-        CaptureScreenshotBtn.Width = active ? 52 : double.NaN;
-        CaptureScreenshotBtn.Height = active ? 52 : double.NaN;
-        CaptureScreenshotBtn.HorizontalAlignment = active ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
-
-        UpdateQuickActionsVisibility();
         UpdatePhoneViewportLayout();
-    }
-
-    private void UpdateQuickActionsVisibility()
-    {
-        var showQuickActions = _activeSession is not null && !_preferEmbeddedPreview;
-        QuickActionsTitle.Visibility = showQuickActions ? Visibility.Visible : Visibility.Collapsed;
-        QuickActionsCard.Visibility = showQuickActions ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void ShowMessage(
@@ -797,7 +894,41 @@ public sealed partial class DashboardPage : Page
 
     private async void RefreshButton_Click(object sender, RoutedEventArgs e)
     {
+        MirrlyMotion.AnimateIconSpinOnce(RefreshDevicesIcon);
         await RefreshAsync(forceExternalSync: true);
+    }
+
+    private async void ConnectUsbButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isConnectingUsb)
+        {
+            return;
+        }
+
+        _isConnectingUsb = true;
+        ConnectUsbButton.IsEnabled = false;
+        try
+        {
+            OverallStatusText.Text = "Поиск и подключение USB-устройства...";
+            var targetUsbSerial = GetSelectedDevice() is { IsNetworkDevice: false } selectedUsb
+                ? selectedUsb.Serial
+                : null;
+            var outcome = await App.Platform.Transport.ConnectUsbAsync(targetUsbSerial);
+            if (!outcome.Succeeded)
+            {
+                OverallStatusText.Text = outcome.Message;
+            }
+            await RefreshAsync(forceExternalSync: false);
+        }
+        catch (Exception ex)
+        {
+            ShowMessage($"Не удалось подключить USB: {ex.Message}", InfoBarSeverity.Error, ex, "USB connect");
+        }
+        finally
+        {
+            _isConnectingUsb = false;
+            ConnectUsbButton.IsEnabled = true;
+        }
     }
 
     private void DevicesListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -805,27 +936,10 @@ public sealed partial class DashboardPage : Page
         UpdateSelectedDeviceCaption();
     }
 
-    private void ToggleSensitiveButton_Click(object sender, RoutedEventArgs e)
-    {
-        App.SensitiveDataVisible = !App.SensitiveDataVisible;
-        UpdateSensitiveToggleUi();
-        UpdateSelectedDeviceCaption();
-        RefreshDevicesListVisuals();
-        RefreshLaunchConsole();
-
-        if (_activeSession is not null)
-        {
-            ActiveSessionTitleText.Text = FormatSensitive(_activeSession.DisplayTitle);
-            ActiveSessionDetailsText.Text = BuildActiveSessionDetailsText(_activeSession, _currentPhoneDisplayInfo);
-            UpdatePhonePreviewText();
-        }
-    }
-
     private void App_SensitiveDataVisibilityChanged(object? sender, EventArgs e)
     {
         DispatcherQueue.TryEnqueue(() =>
         {
-            UpdateSensitiveToggleUi();
             UpdateSelectedDeviceCaption();
             RefreshDevicesListVisuals();
             RefreshLaunchConsole();
@@ -847,12 +961,29 @@ public sealed partial class DashboardPage : Page
         DevicesListView.SelectedItem = selected;
     }
 
+    private void ConsoleExpandToggleButton_Click(object sender, RoutedEventArgs e)
+    {
+        SetLaunchConsoleExpanded(!_isLaunchConsoleExpanded);
+    }
+
+    private void SetLaunchConsoleExpanded(bool expanded)
+    {
+        _isLaunchConsoleExpanded = expanded;
+        LaunchConsoleTextBox.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
+        ConsoleExpandChevronIcon.Glyph = expanded ? "\uE70E" : "\uE70D";
+        if (expanded)
+        {
+            MirrlyMotion.AnimatePanelReveal(LaunchConsoleTextBox, fromY: 6f, durationMs: 160);
+        }
+    }
+
     private void ClearLaunchConsoleButton_Click(object sender, RoutedEventArgs e)
     {
         _launchConsoleStatus = EmptyLaunchConsoleStatus;
         _launchConsoleText = EmptyLaunchConsoleText;
         App.LaunchJournal.Clear();
         RefreshLaunchConsole();
+        _ = MirrlyMotion.FlashIconConfirmAsync(ClearLaunchConsoleIcon, holdMs: 950);
     }
 
     private void CopyLaunchConsoleButton_Click(object sender, RoutedEventArgs e)
@@ -865,14 +996,13 @@ public sealed partial class DashboardPage : Page
 
         if (string.IsNullOrWhiteSpace(text))
         {
-            ShowMessage("Журнал запуска пока пуст.", InfoBarSeverity.Informational);
             return;
         }
 
         var package = new DataPackage();
         package.SetText(text);
         Clipboard.SetContent(package);
-        ShowMessage("Журнал запуска скопирован.", InfoBarSeverity.Success);
+        _ = MirrlyMotion.FlashIconConfirmAsync(CopyLaunchConsoleIcon, holdMs: 1150);
     }
 
     private async void LaunchStandardButton_Click(object sender, RoutedEventArgs e)
@@ -894,7 +1024,7 @@ public sealed partial class DashboardPage : Page
     {
         if (_activeSession is null)
         {
-            ShowMessage("Активная сессия телефона пока не найдена.", InfoBarSeverity.Warning);
+            ShowMessage("Активная трансляция не найдена.", InfoBarSeverity.Warning);
             return;
         }
 
@@ -904,19 +1034,21 @@ public sealed partial class DashboardPage : Page
             await App.Platform.Sessions.SetVideoSurfaceAsync(MirrlyVideoSurfaceInfo.None);
             ReleaseNativeVideoSurfaceHandle();
             NativeVideoSurfacePanel.Visibility = Visibility.Collapsed;
-            PhonePreviewPlaceholderText.Text = "Экран телефона вынесен в отдельное окно Mirrly.";
             PhonePreviewPlaceholderPanel.Visibility = Visibility.Visible;
 
             _detachedNativePreviewWindow?.Close();
-            var stretchToWindow = await GetDetachedPreviewStretchAsync(_activeSession.ProfileId);
-            _detachedNativePreviewWindow = new DetachedNativePreviewWindow(_activeSession, stretchToWindow);
+            var windowOptions = await GetDetachedPreviewWindowOptionsAsync(_activeSession.ProfileId);
+            _detachedNativePreviewWindow = new DetachedNativePreviewWindow(
+                _activeSession,
+                windowOptions,
+                onEmbedRequested: () => DispatcherQueue.TryEnqueue(() => EmbedPhoneWindowButton_Click(this, new RoutedEventArgs())));
             _detachedNativePreviewWindow.Closed += (_, _) =>
             {
                 _detachedNativePreviewWindow = null;
             };
             _detachedNativePreviewWindow.Activate();
 
-            ShowMessage("Экран телефона открыт отдельным окном Mirrly.", InfoBarSeverity.Success);
+            ShowMessage("Трансляция вынесена в отдельное окно.", InfoBarSeverity.Success);
             await RefreshActiveSessionAsync();
             return;
         }
@@ -924,28 +1056,27 @@ public sealed partial class DashboardPage : Page
         _preferEmbeddedPreview = false;
         var ok = await App.Service.OpenActiveSessionInSeparateWindowAsync();
         ShowMessage(
-            ok ? "Окно телефона вынесено отдельно." : "Не удалось открыть телефон отдельным окном.",
+            ok ? "Окно телефона открыто отдельно." : "Не удалось вынести окно отдельно.",
             ok ? InfoBarSeverity.Success : InfoBarSeverity.Warning);
         await RefreshActiveSessionAsync();
     }
 
-    private async Task<bool> GetDetachedPreviewStretchAsync(string profileId)
+    private async Task<DetachedPreviewWindowOptions> GetDetachedPreviewWindowOptionsAsync(string profileId)
     {
         try
         {
-            var sections = await App.Service.ReadIniAsync();
-            var settings = App.Service.GetEffectiveSectionSettings(profileId, sections);
-            return settings.TryGetValue("detached_preview_stretch", out var value) &&
-                string.Equals(value.Trim(), "true", StringComparison.OrdinalIgnoreCase);
+            var sections = await App.Service.ReadProductIniAsync();
+            var settings = App.Service.GetEffectiveProductSectionSettings(profileId, sections);
+            return DetachedPreviewWindowOptions.FromSettings(settings);
         }
         catch (Exception ex)
         {
             ShowMessage(
-                "Не удалось прочитать режим отдельного окна, использую пропорции телефона.",
+                "Не удалось прочитать настройки отдельного окна, применяются стандартные.",
                 InfoBarSeverity.Warning,
                 ex,
                 "Detached preview settings");
-            return false;
+            return DetachedPreviewWindowOptions.Default;
         }
     }
 
@@ -953,7 +1084,7 @@ public sealed partial class DashboardPage : Page
     {
         if (_activeSession is null)
         {
-            ShowMessage("Активная сессия телефона пока не найдена.", InfoBarSeverity.Warning);
+            ShowMessage("Активная трансляция не найдена.", InfoBarSeverity.Warning);
             return;
         }
 
@@ -965,6 +1096,7 @@ public sealed partial class DashboardPage : Page
             _detachedNativePreviewWindow = null;
         }
 
+        ActiveSessionCard.Visibility = Visibility.Collapsed;
         await UpdatePhonePreviewAsync(forceAnimation: true);
     }
 
@@ -975,38 +1107,38 @@ public sealed partial class DashboardPage : Page
             var serial = GetCommandTargetSerial();
             if (string.IsNullOrWhiteSpace(serial))
             {
-                ShowMessage("Сначала выберите устройство или запустите трансляцию.", InfoBarSeverity.Warning);
                 return;
             }
 
-            ShowMessage("Снимаю экран устройства...", InfoBarSeverity.Informational);
             var outcome = await App.Platform.Sessions.CaptureScreenshotAsync(serial);
-            ShowMessage(
-                outcome.Message,
-                outcome.Succeeded ? InfoBarSeverity.Success : InfoBarSeverity.Error,
-                source: "Screenshot capture",
-                exitCode: outcome.ExitCode);
+            if (outcome.Succeeded)
+            {
+                _ = MirrlyMotion.FlashIconConfirmAsync(CaptureScreenshotIcon);
+                _ = MirrlyMotion.FlashIconConfirmAsync(TopCaptureScreenshotIcon);
+            }
+            else
+            {
+                ShowMessage(
+                    outcome.Message,
+                    InfoBarSeverity.Error,
+                    source: "Screenshot capture",
+                    exitCode: outcome.ExitCode);
+            }
         }
         catch (Exception ex)
         {
-            ShowMessage($"Скриншот не получился: {ex.Message}", InfoBarSeverity.Error, ex, "Screenshot capture");
+            ShowMessage($"Ошибка снимка экрана: {ex.Message}", InfoBarSeverity.Error, ex, "Screenshot capture");
         }
     }
 
-    private async void PhoneBackButton_Click(object sender, RoutedEventArgs e)
-    {
+    private async void PhoneBackButton_Click(object sender, RoutedEventArgs e) =>
         await SendPhoneCommandAsync(serial => App.Platform.Sessions.SendBackAsync(serial), "Назад");
-    }
 
-    private async void PhoneHomeButton_Click(object sender, RoutedEventArgs e)
-    {
+    private async void PhoneHomeButton_Click(object sender, RoutedEventArgs e) =>
         await SendPhoneCommandAsync(serial => App.Platform.Sessions.SendHomeAsync(serial), "Домой");
-    }
 
-    private async void PhoneAppSwitchButton_Click(object sender, RoutedEventArgs e)
-    {
-        await SendPhoneCommandAsync(serial => App.Platform.Sessions.SendAppSwitchAsync(serial), "Все окна");
-    }
+    private async void PhoneAppSwitchButton_Click(object sender, RoutedEventArgs e) =>
+        await SendPhoneCommandAsync(serial => App.Platform.Sessions.SendAppSwitchAsync(serial), "Недавние");
 
     private async void NativeVideoSurfacePanel_PointerPressed(object sender, PointerRoutedEventArgs e)
     {
@@ -1052,15 +1184,11 @@ public sealed partial class DashboardPage : Page
         _nativePointerActive = false;
     }
 
-    private async void NativeVideoSurfacePanel_PointerCanceled(object sender, PointerRoutedEventArgs e)
-    {
+    private async void NativeVideoSurfacePanel_PointerCanceled(object sender, PointerRoutedEventArgs e) =>
         await CancelNativePointerAsync(e);
-    }
 
-    private async void NativeVideoSurfacePanel_PointerCaptureLost(object sender, PointerRoutedEventArgs e)
-    {
+    private async void NativeVideoSurfacePanel_PointerCaptureLost(object sender, PointerRoutedEventArgs e) =>
         await CancelNativePointerAsync(e);
-    }
 
     private async void NativeVideoSurfacePanel_PointerWheelChanged(object sender, PointerRoutedEventArgs e)
     {
@@ -1149,7 +1277,7 @@ public sealed partial class DashboardPage : Page
         }
         catch (Exception ex)
         {
-            ShowMessage($"Экран: команда не выполнена: {ex.Message}", InfoBarSeverity.Error, ex, "Phone command: Экран");
+            ShowMessage($"Экран: ошибка команды: {ex.Message}", InfoBarSeverity.Error, ex, "Phone command: Экран");
         }
     }
 
@@ -1159,15 +1287,18 @@ public sealed partial class DashboardPage : Page
         {
             var serial = GetCommandTargetSerial();
             var outcome = await command(serial);
-            ShowMessage(
-                outcome.Message,
-                outcome.Succeeded ? InfoBarSeverity.Success : InfoBarSeverity.Warning,
-                source: $"Phone command: {actionName}",
-                exitCode: outcome.ExitCode);
+            if (!outcome.Succeeded)
+            {
+                ShowMessage(
+                    outcome.Message,
+                    InfoBarSeverity.Warning,
+                    source: $"Phone command: {actionName}",
+                    exitCode: outcome.ExitCode);
+            }
         }
         catch (Exception ex)
         {
-            ShowMessage($"{actionName}: команда не выполнена: {ex.Message}", InfoBarSeverity.Error, ex, $"Phone command: {actionName}");
+            ShowMessage($"{actionName}: ошибка команды: {ex.Message}", InfoBarSeverity.Error, ex, $"Phone command: {actionName}");
         }
     }
 
@@ -1314,24 +1445,28 @@ public sealed partial class DashboardPage : Page
 
     private void UpdatePhonePreviewText()
     {
-        PhoneSessionSummaryCard.Visibility = Visibility.Collapsed;
         if (_activeSession is null)
         {
-            PhoneSessionSummaryStatusText.Text = EmptyPreviewStatus;
-            PhoneSessionSummaryMetricsText.Text = "Размер и плотность экрана появятся после чтения ADB.";
+            EmbeddedPreviewBadgeText.Text = "ЭКРАН";
             return;
         }
 
-        var modeText = _activeSession.SupportsEmbeddedVideoSurface
-            ? "native surface"
-            : _preferEmbeddedPreview ? "совместимый предпросмотр" : "отдельное окно";
-        PhoneSessionSummaryTitleText.Text = "Экран телефона";
-        PhoneSessionSummaryStatusText.Text = $"{_activeSession.ProfileLabel} • {modeText}";
+        var parts = new List<string>(3)
+        {
+            _activeSession.ProfileLabel.ToUpperInvariant(),
+        };
 
-        var metricsText = _currentPhoneDisplayInfo.IsValid
-            ? _currentPhoneDisplayInfo.SummaryText
-            : "Mirrly читает размер экрана телефона через ADB.";
-        PhoneSessionSummaryMetricsText.Text = metricsText;
+        if (_currentPhoneDisplayInfo.IsValid)
+        {
+            parts.Add($"{_currentPhoneDisplayInfo.Width}×{_currentPhoneDisplayInfo.Height}");
+        }
+
+        if (_activeSession.AverageVideoLatencyMs > 0)
+        {
+            parts.Add($"{_activeSession.AverageVideoLatencyMs} мс");
+        }
+
+        EmbeddedPreviewBadgeText.Text = string.Join(" · ", parts);
     }
 
     private static string BuildActiveSessionDetailsText(MirrlySessionInfo session, DeviceDisplayInfo displayInfo)
@@ -1340,34 +1475,22 @@ public sealed partial class DashboardPage : Page
         if (displayInfo.IsValid)
         {
             parts.Add(displayInfo.ResolutionText);
-            if (displayInfo.DensityDpi > 0)
+        }
+
+        parts.Add($"с {session.StartedAtText}");
+        if (session.SupportsEmbeddedVideoSurface && session.VideoFramesRendered > 0)
+        {
+            parts.Add($"кадры: {session.VideoFramesRendered}");
+            if (session.AverageAudioLatencyMs > 0)
             {
-                parts.Add(displayInfo.DensityText);
+                parts.Add($"звук: {session.AverageAudioLatencyMs} мс");
             }
         }
 
-        parts.Add(session.SupportsEmbeddedVideoSurface ? "native session" : "compatibility path");
-        parts.Add(session.State.ToString().ToLowerInvariant());
-        parts.Add(session.StartedAtText);
-        if (!string.IsNullOrWhiteSpace(session.LastEventName))
-        {
-            parts.Add($"event {session.LastEventName}");
-        }
-
-        if (session.SupportsEmbeddedVideoSurface)
-        {
-            parts.Add($"video {session.VideoFramesRendered}/{session.VideoFramesDecoded}");
-            parts.Add($"audio {session.AudioPacketsDecoded}");
-            parts.Add($"audio frames {session.AudioFramesRendered} ok, {session.AudioFramesDropped} drop");
-            parts.Add($"audio latency {session.CurrentAudioLatencyMs}/{session.AverageAudioLatencyMs}/{session.MaxAudioLatencyMs} ms");
-            parts.Add($"audio recoveries {session.AudioRendererUnderruns} underrun, {session.AudioSyncCorrectionCount} sync");
-            parts.Add($"input {session.ControlMessagesSent}");
-        }
-
-        return string.Join("  •  ", parts);
+        return string.Join(" · ", parts);
     }
 
-    private void UpdatePhoneViewportLayout()
+    private bool UpdatePhoneViewportLayout()
     {
         var aspectRatio = _currentPhoneDisplayInfo.IsValid && _currentPhoneDisplayInfo.AspectRatio > 0
             ? _currentPhoneDisplayInfo.AspectRatio
@@ -1380,16 +1503,17 @@ public sealed partial class DashboardPage : Page
         var roundedWidth = Math.Round(viewportWidth);
         var roundedHeight = Math.Round(viewportHeight);
 
+        if (Math.Abs(PhonePreviewViewport.Width - roundedWidth) < 0.5 &&
+            Math.Abs(PhonePreviewViewport.Height - roundedHeight) < 0.5)
+        {
+            return false;
+        }
+
         PhonePreviewViewport.Width = roundedWidth;
         PhonePreviewViewport.Height = roundedHeight;
-
-        var shellWidth = roundedWidth + 12;
-        var shellHeight = roundedHeight + 12;
-
-        PhoneDeviceShell.Width = shellWidth;
-        PhoneDeviceShell.Height = shellHeight;
-        PhoneBottomBar.Width = double.NaN;
-        PhonePreviewCard.Width = double.NaN;
+        PhoneDeviceShell.Width = roundedWidth + 8;
+        PhoneDeviceShell.Height = roundedHeight + 8;
+        return true;
     }
 
     private double CalculatePhoneViewportHeight()
@@ -1405,7 +1529,7 @@ public sealed partial class DashboardPage : Page
             viewportHeight = 760;
         }
 
-        var targetHeight = viewportHeight - 220;
+        var targetHeight = viewportHeight - 165;
         return Math.Clamp(targetHeight, MinimumPhoneViewportHeight, MaximumPhoneViewportHeight);
     }
 
@@ -1414,11 +1538,8 @@ public sealed partial class DashboardPage : Page
         ToolTipService.SetToolTip(
             TopTogglePhoneDisplayButton,
             _isPhoneDisplayBlanked
-                ? "Вернуть подсветку экрана телефона"
-                : "Погасить экран телефона, не останавливая трансляцию");
-        ToolTipService.SetToolTip(
-            TopCaptureScreenshotButton,
-            "Быстрый снимок экрана");
+                ? "Включить экран телефона"
+                : "Погасить экран телефона");
         TopTogglePhoneDisplayIcon.Glyph = _isPhoneDisplayBlanked ? "\uE706" : "\uE7E8";
     }
 
@@ -1432,22 +1553,14 @@ public sealed partial class DashboardPage : Page
         return session.DisplayInfo;
     }
 
-    private void OpenSettingsButton_Click(object sender, RoutedEventArgs e)
-    {
-        App.Service.OpenSettingsEditor();
-    }
-
-    private void OpenFolderButton_Click(object sender, RoutedEventArgs e)
-    {
-        App.Service.OpenProjectFolder();
-    }
-
     private async void BringActiveSessionButton_Click(object sender, RoutedEventArgs e)
     {
         var ok = await App.Platform.Sessions.BringActiveSessionToFrontAsync();
-        ShowMessage(
-            ok ? "Окно телефона возвращено." : "Активное окно телефона не найдено.",
-            ok ? InfoBarSeverity.Success : InfoBarSeverity.Warning);
+        if (!ok)
+        {
+            ShowMessage("Окно телефона не найдено.", InfoBarSeverity.Warning);
+        }
+
         await RefreshActiveSessionAsync();
     }
 
@@ -1456,7 +1569,7 @@ public sealed partial class DashboardPage : Page
         _preferEmbeddedPreview = true;
         var ok = await App.Platform.Sessions.CloseActiveSessionAsync();
         ShowMessage(
-            ok ? "Окно телефона закрыто." : "Активное окно телефона не найдено.",
+            ok ? "Трансляция остановлена." : "Активная трансляция не найдена.",
             ok ? InfoBarSeverity.Success : InfoBarSeverity.Warning);
         await RefreshActiveSessionAsync();
     }
@@ -1479,8 +1592,7 @@ public sealed partial class DashboardPage : Page
             return;
         }
 
-        UpdatePhoneViewportLayout();
-        if (!_preferEmbeddedPreview)
+        if (!UpdatePhoneViewportLayout() || !_preferEmbeddedPreview)
         {
             return;
         }
@@ -1490,33 +1602,28 @@ public sealed partial class DashboardPage : Page
 
     private async void PageScrollViewer_ViewChanged(object sender, ScrollViewerViewChangedEventArgs e)
     {
-        if (_activeSession is null || PhonePreviewCard.Visibility != Visibility.Visible)
+        if (_activeSession is null || PhonePreviewCard.Visibility != Visibility.Visible || !_preferEmbeddedPreview)
         {
             return;
         }
 
-        UpdatePhoneViewportLayout();
-        if (!_preferEmbeddedPreview)
+        if (_activeSession.SupportsEmbeddedVideoSurface)
         {
             return;
         }
 
-        await UpdatePreferredEmbeddedPreviewAsync(force: true);
+        await UpdateEmbeddedPreviewBoundsAsync(force: true);
     }
 
-    private void UpdateSensitiveToggleUi()
-    {
-        UpdateSensitiveToggleButton(DevicesSensitiveToggleButton, DevicesSensitiveToggleIcon, "Скрыть личные данные в списке устройств", "Показать личные данные в списке устройств");
-        UpdateSensitiveToggleButton(ConsoleSensitiveToggleButton, ConsoleSensitiveToggleIcon, "Скрыть чувствительные данные в журнале запуска", "Показать чувствительные данные в журнале запуска");
-        UpdateSensitiveToggleButton(SelectionSensitiveToggleButton, SelectionSensitiveToggleIcon, "Скрыть личные данные выбранного устройства", "Показать личные данные выбранного устройства");
-        UpdateSensitiveToggleButton(ActiveSessionSensitiveToggleButton, ActiveSessionSensitiveToggleIcon, "Скрыть личные данные активной сессии", "Показать личные данные активной сессии");
-        UpdateSensitiveToggleButton(PrivacyTipSensitiveToggleButton, PrivacyTipSensitiveToggleIcon, "Скрыть личные данные", "Показать личные данные");
-    }
-
-    private void UpdateLaunchConsole(LaunchOutcome outcome)
+    private void UpdateLaunchConsole(LaunchOutcome outcome, bool expandOnFailure)
     {
         _launchConsoleStatus = outcome.Message;
         _launchConsoleText = BuildLaunchConsoleText(outcome);
+        if (expandOnFailure && !_isLaunchConsoleExpanded)
+        {
+            SetLaunchConsoleExpanded(true);
+        }
+
         RefreshLaunchConsole();
     }
 
@@ -1524,35 +1631,25 @@ public sealed partial class DashboardPage : Page
     {
         var builder = new StringBuilder();
         builder.AppendLine(outcome.Succeeded ? "Итог: запуск выполнен." : "Итог: запуск не выполнен.");
-        builder.AppendLine($"Сообщение: {NormalizeLaunchLine(outcome.Message)}");
+        builder.AppendLine($"Сообщение: {outcome.Message}");
 
         if (outcome.ExitCode is not null)
         {
-            builder.AppendLine($"Код выхода: {outcome.ExitCode.Value} ({DescribeExitCode(outcome.ExitCode.Value)})");
-        }
-        else
-        {
-            builder.AppendLine("Код выхода: пока неизвестен, процесс еще мог быть активен во время проверки.");
+            builder.AppendLine($"Код выхода: {outcome.ExitCode.Value}");
         }
 
         if (!string.IsNullOrWhiteSpace(outcome.CommandText))
         {
             builder.AppendLine();
-            builder.AppendLine("Команда запуска:");
-            builder.AppendLine(NormalizeLaunchLine(outcome.CommandText));
+            builder.AppendLine("Команда:");
+            builder.AppendLine(outcome.CommandText);
         }
-
-        builder.AppendLine();
-        builder.AppendLine("Что проверял Mirrly:");
-        builder.AppendLine("- ADB-устройство выбрано и доступно.");
-        builder.AppendLine("- Native runtime стартовал выбранный профиль.");
-        builder.AppendLine("- После старта Mirrly проверил, появилось ли окно/сессия телефона.");
 
         var technicalDetails = BuildReadableTechnicalDetails(outcome.ConsoleText);
         if (!string.IsNullOrWhiteSpace(technicalDetails))
         {
             builder.AppendLine();
-            builder.AppendLine("Технические детали:");
+            builder.AppendLine("Детали:");
             builder.Append(technicalDetails);
         }
 
@@ -1562,13 +1659,9 @@ public sealed partial class DashboardPage : Page
     private static string BuildExceptionLaunchConsoleText(Exception exception)
     {
         var builder = new StringBuilder();
-        builder.AppendLine("Итог: запуск остановлен из-за ошибки в Mirrly.");
-        builder.AppendLine($"Сообщение: {NormalizeLaunchLine(exception.Message)}");
+        builder.AppendLine("Итог: ошибка запуска.");
+        builder.AppendLine($"Сообщение: {exception.Message}");
         builder.AppendLine();
-        builder.AppendLine("Что это значит:");
-        builder.AppendLine("Mirrly не дошел до штатного завершения запуска. Ниже оставлены технические детали для диагностики.");
-        builder.AppendLine();
-        builder.AppendLine("Технические детали:");
         builder.AppendLine(exception.ToString());
         return builder.ToString().TrimEnd();
     }
@@ -1584,33 +1677,14 @@ public sealed partial class DashboardPage : Page
         foreach (var rawLine in consoleText.Replace("\r\n", "\n").Split('\n'))
         {
             var line = rawLine.Trim();
-            if (string.IsNullOrWhiteSpace(line))
+            if (!string.IsNullOrWhiteSpace(line))
             {
-                continue;
+                builder.AppendLine($"- {line}");
             }
-
-            builder.AppendLine($"- {NormalizeLaunchLine(line)}");
         }
 
         return builder.ToString().TrimEnd();
     }
-
-    private static string NormalizeLaunchLine(string value) =>
-        value
-            .Replace("Mirrly:", "Mirrly:", StringComparison.OrdinalIgnoreCase)
-            .Replace("native session", "native-сессия", StringComparison.OrdinalIgnoreCase)
-            .Replace("launch transcript", "журнал запуска", StringComparison.OrdinalIgnoreCase)
-            .Replace("active phone screen", "активный экран телефона", StringComparison.OrdinalIgnoreCase)
-            .Replace("headless process", "фоновый процесс", StringComparison.OrdinalIgnoreCase)
-            .Replace("process", "процесс", StringComparison.OrdinalIgnoreCase)
-            .Replace("window", "окно", StringComparison.OrdinalIgnoreCase)
-            .Replace("exit code", "код выхода", StringComparison.OrdinalIgnoreCase)
-            .Replace("PID", "PID", StringComparison.OrdinalIgnoreCase);
-
-    private static string DescribeExitCode(int exitCode) =>
-        exitCode == 0
-            ? "успешное завершение"
-            : "ошибка или раннее завершение процесса";
 
     private void RefreshLaunchConsole()
     {
@@ -1618,68 +1692,8 @@ public sealed partial class DashboardPage : Page
         LaunchConsoleTextBox.Text = FormatSensitive(_launchConsoleText);
     }
 
-    private string BuildSelectedDeviceDetails(DeviceInfo device)
-    {
-        var parts = new List<string>();
-
-        if (!string.IsNullOrWhiteSpace(device.Manufacturer))
-        {
-            parts.Add(device.Manufacturer);
-        }
-
-        if (!string.IsNullOrWhiteSpace(device.Model))
-        {
-            parts.Add(device.Model);
-        }
-
-        if (!string.IsNullOrWhiteSpace(device.Product))
-        {
-            parts.Add($"product {device.Product}");
-        }
-
-        if (!string.IsNullOrWhiteSpace(device.DeviceName))
-        {
-            parts.Add($"device {device.DeviceName}");
-        }
-
-        if (!string.IsNullOrWhiteSpace(device.NetworkSerial))
-        {
-            parts.Add($"Wi-Fi {device.NetworkSerial}");
-        }
-
-        if (!string.IsNullOrWhiteSpace(device.UsbSerial))
-        {
-            parts.Add($"USB {device.UsbSerial}");
-        }
-
-        if (!string.IsNullOrWhiteSpace(device.HardwareSerial))
-        {
-            parts.Add($"HW {device.HardwareSerial}");
-        }
-
-        if (!string.IsNullOrWhiteSpace(device.PhysicalDeviceId))
-        {
-            parts.Add($"ID {device.PhysicalDeviceId}");
-        }
-
-        if (!string.IsNullOrWhiteSpace(device.TransportId))
-        {
-            parts.Add($"transport {device.TransportId}");
-        }
-
-        return FormatSensitive(parts.Count == 0
-            ? "Mirrly покажет здесь подробности устройства после следующего обновления ADB."
-            : string.Join("  •  ", parts));
-    }
-
     private string FormatSensitive(string value) =>
         App.SensitiveDataVisible ? value : SensitiveDataMasker.Mask(value);
-
-    private void UpdateSensitiveToggleButton(Button button, FontIcon icon, string visibleTooltip, string hiddenTooltip)
-    {
-        icon.Glyph = App.SensitiveDataVisible ? "\uE891" : "\uE890";
-        ToolTipService.SetToolTip(button, App.SensitiveDataVisible ? visibleTooltip : hiddenTooltip);
-    }
 
     private readonly record struct PreviewHostBounds(int X, int Y, int Width, int Height);
 

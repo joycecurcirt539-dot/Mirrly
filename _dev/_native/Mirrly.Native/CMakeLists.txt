@@ -2,6 +2,10 @@ cmake_minimum_required(VERSION 3.26)
 
 project(MirrlyNative LANGUAGES C)
 
+if(NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Choose the build type (Release, Debug, RelWithDebInfo)" FORCE)
+endif()
+
 option(MIRRLY_NATIVE_WITH_SCRCPY_ENGINE
        "Build the experimental in-process scrcpy headless engine" OFF)
 
@@ -25,6 +29,11 @@ target_compile_definitions(
     PRIVATE
         MIRRLY_NATIVE_BUILD)
 
+target_link_options(
+    mirrly_native
+    PRIVATE
+        $<$<AND:$<BOOL:${MINGW}>,$<CONFIG:Release>>:-s>)
+
 if(MIRRLY_NATIVE_WITH_SCRCPY_ENGINE)
     set(SCRCPY_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../third_party/scrcpy")
     set(SCRCPY_APP_SRC "${SCRCPY_ROOT}/app/src")
@@ -34,7 +43,7 @@ if(MIRRLY_NATIVE_WITH_SCRCPY_ENGINE)
     pkg_check_modules(LIBAVFORMAT REQUIRED IMPORTED_TARGET libavformat)
     pkg_check_modules(LIBAVUTIL REQUIRED IMPORTED_TARGET libavutil)
     pkg_check_modules(LIBSWSCALE REQUIRED IMPORTED_TARGET libswscale)
-    pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2)
+    pkg_check_modules(SDL3 REQUIRED IMPORTED_TARGET sdl3)
 
     target_sources(
         mirrly_native
@@ -51,6 +60,7 @@ if(MIRRLY_NATIVE_WITH_SCRCPY_ENGINE)
             ${SCRCPY_APP_SRC}/decoder.c
             ${SCRCPY_APP_SRC}/demuxer.c
             ${SCRCPY_APP_SRC}/device_msg.c
+            ${SCRCPY_APP_SRC}/hwdec.c
             ${SCRCPY_APP_SRC}/options.c
             ${SCRCPY_APP_SRC}/packet_merger.c
             ${SCRCPY_APP_SRC}/recorder.c
@@ -76,6 +86,7 @@ if(MIRRLY_NATIVE_WITH_SCRCPY_ENGINE)
         target_sources(
             mirrly_native
             PRIVATE
+                ${SCRCPY_APP_SRC}/util/command.c
                 ${SCRCPY_APP_SRC}/sys/win/file.c
                 ${SCRCPY_APP_SRC}/sys/win/process.c)
         target_link_libraries(mirrly_native PRIVATE ws2_32)
@@ -107,7 +118,7 @@ if(MIRRLY_NATIVE_WITH_SCRCPY_ENGINE)
             PkgConfig::LIBAVFORMAT
             PkgConfig::LIBAVUTIL
             PkgConfig::LIBSWSCALE
-            PkgConfig::SDL2)
+            PkgConfig::SDL3)
 
     if(WIN32)
         target_link_libraries(

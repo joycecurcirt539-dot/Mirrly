@@ -8,6 +8,7 @@
 #include "options.h"
 
 enum sc_pause_on_exit {
+    SC_PAUSE_ON_EXIT_UNDEFINED,
     SC_PAUSE_ON_EXIT_TRUE,
     SC_PAUSE_ON_EXIT_FALSE,
     SC_PAUSE_ON_EXIT_IF_ERROR,
@@ -24,7 +25,7 @@ void
 scrcpy_print_usage(const char *arg0);
 
 bool
-scrcpy_parse_args(struct scrcpy_cli_args *args, int argc, char *argv[]);
+scrcpy_init_from_argv(struct scrcpy_cli_args *args, int argc, char *argv[]);
 
 #ifdef SC_TEST
 bool

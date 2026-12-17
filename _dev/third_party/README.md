@@ -4,7 +4,7 @@ This directory contains vendored upstream sources that Mirrly depends on for mig
 
 Current entries:
 
-- `scrcpy` pinned to `v3.3.3` / `e5e58b1b307d92cbe3432431a9e22cd648f8d4d1`
+- `scrcpy` pinned to `v5.1` / `3d624f8bab1295f3e8afc104296024128f62189a`
 
 Rules:
 

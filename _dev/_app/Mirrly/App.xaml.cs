@@ -9,8 +9,7 @@ public partial class App : Application
     private Window? _window;
 
     public static ErrorLogService ErrorLog { get; } = new();
-    public static EncoderObservationLogService EncoderObservations { get; } = new();
-    public static WindowsNotificationService Notifications { get; } = new();
+    public static EncoderObservationLogService EncoderObservations { get; } = new(ErrorLog);
     public static LaunchJournalService LaunchJournal { get; } = new();
     public static AppLaunchOptions LaunchOptions { get; private set; } = AppLaunchOptions.None;
     public static event EventHandler? SensitiveDataVisibilityChanged;
@@ -63,7 +62,6 @@ public partial class App : Application
             _ = Service;
             _ = Platform;
             Service.LogWifiTrace("app", "Mirrly запущен.", $"Launch options: {LaunchOptions}");
-            Notifications.TryRegister(ErrorLog);
             _window = new MainWindow(LaunchOptions);
             _window.Activate();
             _ = WarmUpAdbServerAsync();
@@ -114,6 +112,11 @@ public partial class App : Application
         {
             if (PlatformLazy.IsValueCreated)
             {
+                if (Platform.Sessions is MirrlyNativeSessionManager nativeSessions)
+                {
+                    nativeSessions.CloseDiagnosticSessionAsync().GetAwaiter().GetResult();
+                }
+
                 Platform.Sessions.CloseActiveSessionAsync().GetAwaiter().GetResult();
             }
 
@@ -135,17 +138,17 @@ public partial class App : Application
     {
         var runtimeRoot = RuntimeBootstrapService.GetRuntimeRootPath();
         var message =
-            "Mirrly не смог подготовить внутренние компоненты рядом с приложением." +
+            "Mirrly не смог подготовить внутренние компоненты при запуске." +
             Environment.NewLine + Environment.NewLine +
             $"Папка runtime: {runtimeRoot}" +
             Environment.NewLine + Environment.NewLine +
-            "Что сделать:" +
+            "Что проверить:" +
             Environment.NewLine +
-            "1. Запускайте Mirrly из обычной папки с правом записи, а не из архива или защищенной директории." +
+            "1. Установите Mirrly через Mirrly-Setup или распакуйте архив полностью перед запуском." +
             Environment.NewLine +
-            "2. Убедитесь, что рядом с Mirrly.exe можно создать папку 'MirrlyRuntime'." +
+            "2. Убедитесь, что антивирус не заблокировал файлы MirrlyRuntime или Mirrly.Native.dll." +
             Environment.NewLine +
-            "3. Если проблема не уходит, скачайте релиз заново." +
+            "3. Убедитесь, что установлен пакет Microsoft Visual C++ 2015-2022 Redistributable (x64)." +
             Environment.NewLine + Environment.NewLine +
             $"Техническая причина: {ex.Message}";
 

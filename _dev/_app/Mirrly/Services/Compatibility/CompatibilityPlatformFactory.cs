@@ -23,6 +23,31 @@ internal static class CompatibilityPlatformFactory
                 Kind = MirrlySessionBackendKind.LegacyExternalProcess,
                 DisplayName = "Compatibility runtime",
                 IsNativeBinaryLoaded = false,
+                HasCompatibilityFallback = true,
+                Details = details,
+            });
+    }
+
+    public static MirrlyPlatform CreateUnavailablePlatform(
+        ScrcpyWorkspaceService workspaceService,
+        IProfileResolver profileResolver,
+        IDiagnosticsManager diagnosticsManager,
+        ErrorLogService errorLog,
+        string details)
+    {
+        var services = CreateServices(workspaceService);
+        return new MirrlyPlatform(
+            services.Devices,
+            services.Transport,
+            new UnavailableSessionManager(services.Sessions, errorLog, details),
+            profileResolver,
+            diagnosticsManager,
+            new MirrlySessionBackendStatus
+            {
+                Kind = MirrlySessionBackendKind.Unavailable,
+                DisplayName = "Native backend недоступен",
+                IsNativeBinaryLoaded = false,
+                HasCompatibilityFallback = false,
                 Details = details,
             });
     }

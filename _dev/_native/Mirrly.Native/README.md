@@ -25,11 +25,12 @@ Non-goals for the current native migration slice:
 
 ## Local Build
 
-The repeatable local build entrypoint is `build-native.ps1`.
+The repeatable local build entrypoint is `build-native.ps1` (defaults to `-Configuration Release`; pass `-Configuration Debug` or `RelWithDebInfo` when needed for local debugging):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File _dev/_native/Mirrly.Native/build-native.ps1 -Flavor Scaffold
 powershell -ExecutionPolicy Bypass -File _dev/_native/Mirrly.Native/build-native.ps1 -Flavor ScrcpyEngine
+powershell -ExecutionPolicy Bypass -File _dev/_native/Mirrly.Native/build-native.ps1 -Flavor ScrcpyEngine -Configuration Debug
 ```
 
-`ScrcpyEngine` expects MSYS2 mingw64 packages for `gcc`, `cmake`, `pkg-config`, `SDL2`, and `FFmpeg`. It creates a local runtime bundle at `_dev/_native/scrcpy-engine`, which is intentionally ignored by git.
+`ScrcpyEngine` expects MSYS2 mingw64 packages for `gcc`, `cmake`, `pkg-config`, `SDL3`, and `FFmpeg`. MSYS2 is discovered automatically via `-Msys2Root`, `MIRRLY_MSYS2_ROOT` / `MSYS2_ROOT`, `PATH`, the Windows Registry, or standard install paths (such as `C:\msys64`, `D:\msys64`, `%LOCALAPPDATA%\msys64`). It creates a local runtime bundle at `_dev/_native/scrcpy-engine`, which is intentionally ignored by git.

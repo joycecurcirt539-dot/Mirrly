@@ -105,17 +105,15 @@ public sealed record AppLaunchOptions
     private static string NormalizePageTag(string value) =>
         string.Equals(value, "diagnostics", StringComparison.OrdinalIgnoreCase)
             ? "diagnostics"
-            : string.Equals(value, "logs", StringComparison.OrdinalIgnoreCase)
-                ? "logs"
-                : string.Equals(value, "settings", StringComparison.OrdinalIgnoreCase)
-                    ? "settings"
-                    : string.Equals(value, "devices", StringComparison.OrdinalIgnoreCase)
-                        ? "devices"
-                        : string.Equals(value, "wifi", StringComparison.OrdinalIgnoreCase)
-                            ? "wifi"
-                            : string.Equals(value, "support", StringComparison.OrdinalIgnoreCase)
-                                ? "support"
-                                : "dashboard";
+            : string.Equals(value, "settings", StringComparison.OrdinalIgnoreCase)
+                ? "settings"
+                : string.Equals(value, "devices", StringComparison.OrdinalIgnoreCase)
+                    ? "devices"
+                    : string.Equals(value, "wifi", StringComparison.OrdinalIgnoreCase)
+                        ? "wifi"
+                        : string.Equals(value, "support", StringComparison.OrdinalIgnoreCase)
+                            ? "support"
+                            : "dashboard";
 
     private static string NormalizeMatrix(string value) =>
         string.Equals(value, "full", StringComparison.OrdinalIgnoreCase)

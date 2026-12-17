@@ -3,20 +3,24 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Mirrly 2.1</title>
-  <meta name="description" content="Mirrly 2.1: portable Windows-приложение для Android screen mirroring, remote control, USB и Wi-Fi Debugging.">
+  <title>Mirrly v5.1.0 — экран Android на Windows</title>
+  <link rel="icon" type="image/png" href="favicon.png">
+  <meta name="description" content="WinUI 3 клиент для вывода экрана и управления Android по USB и Wi-Fi поверх Mirrly.Native и scrcpy 5.1 (Setup + Portable x64).">
   <style>
     :root {
-      --bg: #08111b;
-      --bg-alt: #102033;
-      --panel: rgba(9, 20, 34, 0.86);
-      --line: rgba(146, 175, 206, 0.24);
-      --text: #eff6ff;
-      --muted: #a8bfd8;
-      --accent: #51d0ff;
-      --accent-strong: #ff9f5a;
-      --success: #80f0b0;
-      --shadow: 0 28px 90px rgba(0, 0, 0, 0.38);
+      --bg: #0b0e13;
+      --chrome: #0f131a;
+      --surface: #121720;
+      --elevated: #171e2a;
+      --line: #232b39;
+      --text: #f2f5fa;
+      --muted: #98a4b8;
+      --dim: #6f7c91;
+      --accent: #4da3ff;
+      --accent-bg: #152b47;
+      --accent-border: #2c5f99;
+      --mono: ui-monospace, Consolas, monospace;
+      --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
     }
 
     * {
@@ -25,358 +29,451 @@
 
     body {
       margin: 0;
-      font-family: "Segoe UI", "Inter", sans-serif;
+      font-family: var(--sans);
       color: var(--text);
-      background:
-        radial-gradient(circle at top left, rgba(81, 208, 255, 0.24), transparent 28rem),
-        radial-gradient(circle at 85% 10%, rgba(255, 159, 90, 0.18), transparent 22rem),
-        linear-gradient(160deg, var(--bg) 0%, #0b1625 48%, #050b12 100%);
+      background: var(--bg);
+      line-height: 1.55;
     }
 
     a {
       color: inherit;
     }
 
+    a:focus-visible,
+    button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    code {
+      font-family: var(--mono);
+      font-size: 0.9em;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: var(--elevated);
+      border: 1px solid var(--line);
+      color: #d6e4f7;
+    }
+
     .wrap {
-      width: min(1120px, calc(100% - 32px));
+      width: min(1140px, calc(100% - 32px));
       margin: 0 auto;
     }
 
-    .hero {
-      padding: 56px 0 28px;
+    .topbar {
+      border-bottom: 1px solid var(--line);
+      background: var(--chrome);
     }
 
-    .hero-card,
-    .panel {
-      background: var(--panel);
-      border: 1px solid var(--line);
-      border-radius: 28px;
-      box-shadow: var(--shadow);
-      backdrop-filter: blur(14px);
-    }
-
-    .hero-card {
-      padding: 24px;
-      display: grid;
-      grid-template-columns: 1.05fr 0.95fr;
-      gap: 24px;
-      overflow: hidden;
-    }
-
-    .eyebrow {
-      display: inline-flex;
+    .topbar-inner {
+      display: flex;
       align-items: center;
-      gap: 8px;
-      padding: 8px 12px;
-      border-radius: 999px;
-      background: rgba(81, 208, 255, 0.12);
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 54px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 15px;
+      text-decoration: none;
+    }
+
+    .brand-badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--muted);
+    }
+
+    .topbar-links {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    .topbar-links a {
+      text-decoration: none;
+      padding: 4px 2px;
+    }
+
+    .topbar-links a:hover {
+      color: var(--text);
+    }
+
+    .hero {
+      padding: 36px 0 24px;
+      display: grid;
+      grid-template-columns: 1fr 1.12fr;
+      gap: 24px;
+      align-items: center;
+    }
+
+    .meta-strip {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 600;
       color: var(--accent);
-      font-size: 14px;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
+      background: var(--accent-bg);
+      border: 1px solid var(--accent-border);
+      border-radius: 6px;
+      padding: 3px 9px;
+      margin-bottom: 14px;
     }
 
     h1 {
-      margin: 16px 0 14px;
-      font-size: clamp(40px, 8vw, 68px);
-      line-height: 0.94;
-      letter-spacing: -0.05em;
+      margin: 0 0 12px;
+      font-size: clamp(32px, 4.5vw, 46px);
+      line-height: 1.08;
+      letter-spacing: -0.02em;
+      font-weight: 600;
     }
 
     .lead {
       margin: 0 0 20px;
-      max-width: 44rem;
       color: var(--muted);
-      font-size: 18px;
-      line-height: 1.65;
+      font-size: 15.5px;
+      max-width: 48ch;
     }
 
     .actions {
       display: flex;
       flex-wrap: wrap;
-      gap: 12px;
+      gap: 10px;
       margin-bottom: 22px;
     }
 
-    .button {
+    .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      min-height: 48px;
-      padding: 0 18px;
-      border-radius: 14px;
+      min-height: 40px;
+      padding: 0 16px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      font-weight: 600;
       text-decoration: none;
-      font-weight: 700;
-      transition: transform 160ms ease, background 160ms ease, border-color 160ms ease;
+      border: 1px solid var(--line);
+      background: var(--elevated);
+      transition: background-color 140ms ease, border-color 140ms ease;
     }
 
-    .button:hover {
-      transform: translateY(-1px);
+    .btn:hover {
+      background: #1d2636;
+      border-color: #344156;
     }
 
-    .button-primary {
-      background: linear-gradient(135deg, var(--accent) 0%, #2ec4ff 100%);
-      color: #04111d;
+    .btn-primary {
+      background: #1b3c66;
+      border-color: var(--accent);
+      color: #f4f8ff;
     }
 
-    .button-secondary {
-      border: 1px solid rgba(239, 246, 255, 0.18);
-      background: rgba(255, 255, 255, 0.04);
+    .btn-primary:hover {
+      background: #234c80;
+    }
+
+    .specs-bar {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .spec-cell {
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+    }
+
+    .spec-k {
+      display: block;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--dim);
+      margin-bottom: 2px;
+    }
+
+    .spec-v {
+      font-size: 13px;
+      font-weight: 600;
       color: var(--text);
     }
 
-    .facts {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 12px;
-    }
-
-    .fact {
-      padding: 14px 16px;
-      border-radius: 18px;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(239, 246, 255, 0.08);
-    }
-
-    .fact strong {
-      display: block;
-      margin-bottom: 6px;
-      font-size: 13px;
-      color: var(--accent);
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-    }
-
-    .fact span {
-      color: var(--muted);
-      line-height: 1.5;
-      font-size: 14px;
-    }
-
-    .hero-shot {
-      min-height: 100%;
-      border-radius: 22px;
+    .stage-frame {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--surface);
       overflow: hidden;
-      border: 1px solid rgba(239, 246, 255, 0.1);
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
     }
 
-    .hero-shot img {
+    .stage-frame img {
       display: block;
       width: 100%;
-      height: 100%;
-      object-fit: cover;
+      height: auto;
     }
 
-    .grid {
+    .section {
+      padding: 12px 0 28px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 8px;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .section-head span {
+      font-size: 12.5px;
+      color: var(--dim);
+    }
+
+    .two-col {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 18px;
-      margin: 18px 0;
+      gap: 14px;
     }
 
-    .panel {
-      padding: 22px;
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 16px 18px;
     }
 
-    .panel h2 {
-      margin: 0 0 12px;
-      font-size: 24px;
-      letter-spacing: -0.03em;
+    .card h3 {
+      margin: 0 0 10px;
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--text);
     }
 
-    .panel p,
-    .panel li {
-      color: var(--muted);
-      line-height: 1.7;
-    }
-
-    .panel ul {
+    .card ul {
       margin: 0;
       padding-left: 18px;
+      color: var(--muted);
+      font-size: 13.5px;
     }
 
-    .release {
-      border-left: 4px solid var(--accent-strong);
-      padding-left: 16px;
-      margin-top: 12px;
+    .card li + li {
+      margin-top: 6px;
     }
 
     .gallery {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 14px;
-      margin: 18px 0 56px;
     }
 
     .shot {
-      overflow: hidden;
-      border-radius: 20px;
       border: 1px solid var(--line);
-      background: rgba(255, 255, 255, 0.03);
+      border-radius: 10px;
+      background: var(--surface);
+      overflow: hidden;
     }
 
     .shot img {
       display: block;
       width: 100%;
-      aspect-ratio: 16 / 10;
-      object-fit: cover;
+      height: auto;
+      border-bottom: 1px solid var(--line);
     }
 
-    .shot span {
-      display: block;
-      padding: 12px 14px 14px;
-      font-size: 14px;
+    .shot-cap {
+      padding: 10px 14px;
+      font-size: 13px;
       color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .shot-cap code {
+      font-size: 11.5px;
     }
 
     .footer {
-      padding: 0 0 52px;
-      color: #86a2bf;
-      text-align: center;
-      font-size: 14px;
+      border-top: 1px solid var(--line);
+      padding: 18px 0 28px;
+      font-size: 12.5px;
+      color: var(--dim);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
     }
 
-    .ok {
-      color: var(--success);
-      font-weight: 700;
-    }
-
-    @media (max-width: 960px) {
-      .hero-card,
-      .grid {
-        grid-template-columns: 1fr;
-      }
-
-      .gallery {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-    }
-
-    @media (max-width: 640px) {
-      .hero {
-        padding-top: 20px;
-      }
-
-      .hero-card,
-      .panel {
-        border-radius: 22px;
-      }
-
-      .facts,
+    @media (max-width: 900px) {
+      .hero,
+      .two-col,
       .gallery {
         grid-template-columns: 1fr;
       }
 
-      h1 {
-        font-size: 42px;
-      }
-
-      .lead {
-        font-size: 16px;
+      .specs-bar {
+        grid-template-columns: 1fr;
       }
     }
   </style>
 </head>
 <body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="https://github.com/joycecurcirt539-dot/Mirrly">
+        <img src="favicon.png" alt="" width="24" height="24" style="border-radius:6px;display:block;">
+        <span>Mirrly</span>
+        <span class="brand-badge">WinUI 3 и scrcpy 5.1</span>
+      </a>
+      <nav class="topbar-links" aria-label="Навигация">
+        <a href="https://github.com/joycecurcirt539-dot/Mirrly/releases">Релизы</a>
+        <a href="https://github.com/joycecurcirt539-dot/Mirrly">Исходный код</a>
+        <a href="https://github.com/Genymobile/scrcpy">Upstream scrcpy</a>
+      </nav>
+    </div>
+  </header>
+
   <main class="wrap">
     <section class="hero">
-      <div class="hero-card">
-        <div>
-          <div class="eyebrow">Mirrly 2.1</div>
-          <h1>Full Source Is Back. Release Is Back. Site Is Back.</h1>
-          <p class="lead">
-            Mirrly 2.1 возвращает проект к нормальному состоянию: полный исходный код снова открыт в репозитории,
-            portable-релиз выкладывается как GitHub Release, а публичная страница живёт в <code>docs/</code> и больше
-            не ломается из-за showcase-only схемы.
-          </p>
-          <div class="actions">
-            <a class="button button-primary" href="https://github.com/joycecurcirt539-dot/Mirrly/releases/tag/v2.1">Скачать Release 2.1</a>
-            <a class="button button-secondary" href="https://github.com/joycecurcirt539-dot/Mirrly">Открыть Репозиторий</a>
-            <a class="button button-secondary" href="https://github.com/joycecurcirt539-dot/Mirrly/tree/main/_dev/_app/Mirrly">WinUI Source</a>
+      <div>
+        <span class="meta-strip">Windows 10/11 x64 — Setup &amp; Portable v5.1.0</span>
+        <h1>Экран и управление Android на Windows</h1>
+        <p class="lead">
+          Нативное приложение на WinUI 3 и C-движке <code>Mirrly.Native.dll</code>: D3D11 SwapChain, WASAPI-аудио, USB и беспроводное Wi-Fi QR сопряжение поверх <code>scrcpy 5.1</code> и <code>SDL3</code>.
+        </p>
+        <div class="actions">
+          <a class="btn btn-primary" href="https://github.com/joycecurcirt539-dot/Mirrly/releases/latest">Скачать релиз v5.1.0</a>
+          <a class="btn" href="https://github.com/joycecurcirt539-dot/Mirrly/tree/main/_dev">Исходники проекта</a>
+        </div>
+        <div class="specs-bar">
+          <div class="spec-cell">
+            <span class="spec-k">Ядро потока</span>
+            <span class="spec-v">scrcpy 5.1 + SDL3</span>
           </div>
-          <div class="facts">
-            <div class="fact">
-              <strong>Репозиторий</strong>
-              <span>Полный исходный код снова публичен в <code>_dev/</code>.</span>
-            </div>
-            <div class="fact">
-              <strong>Release</strong>
-              <span>Тег и asset публикуются как нормальный GitHub Release <code>v2.1</code>.</span>
-            </div>
-            <div class="fact">
-              <strong>Pages</strong>
-              <span>Сайт обслуживается из <code>main:/docs</code> без смешивания с исходниками.</span>
-            </div>
+          <div class="spec-cell">
+            <span class="spec-k">Рендер и звук</span>
+            <span class="spec-v">D3D11 + WASAPI</span>
+          </div>
+          <div class="spec-cell">
+            <span class="spec-k">Формат</span>
+            <span class="spec-v">Setup EXE + Portable ZIP</span>
           </div>
         </div>
-        <div class="hero-shot">
-          <img src="./screenshots/hub-live-preview.jpg" alt="Mirrly live preview">
-        </div>
+      </div>
+
+      <div class="stage-frame">
+        <img src="./screenshots/hub-overview.jpg" alt="Главный хаб Mirrly">
       </div>
     </section>
 
-    <section class="grid">
-      <article class="panel">
-        <h2>Что Входит В 2.1</h2>
-        <ul>
-          <li>Полный WinUI-исходник приложения в <code>_dev/_app/Mirrly</code>.</li>
-          <li>Native runtime и engine-слой в <code>_dev/_native/Mirrly.Native</code>.</li>
-          <li>Support-файлы, release notes, validation docs и third-party vendor tree.</li>
-          <li>Portable-архив <code>Mirrly-Portable-win-x64.zip</code> как release asset.</li>
-        </ul>
-      </article>
-      <article class="panel">
-        <h2>Почему Раньше Был 404</h2>
-        <p>
-          GitHub Pages для репозитория не были настроены, поэтому публичный URL проекта вообще не обслуживался.
-          В `2.1` страница вынесена в отдельный каталог <code>docs/</code>, который можно стабильно публиковать через
-          GitHub Pages, не вырезая исходники из основного дерева.
-        </p>
-        <div class="release">
-          <p><span class="ok">Status:</span> Mirrly 2.1 published with full source and dedicated Pages entrypoint.</p>
-        </div>
-      </article>
-      <article class="panel">
-        <h2>Как Скачать</h2>
-        <p>
-          Открой <a href="https://github.com/joycecurcirt539-dot/Mirrly/releases/tag/v2.1">релиз v2.1</a>,
-          скачай <code>Mirrly-Portable-win-x64.zip</code>, распакуй архив и запусти <code>Mirrly.exe</code>.
-        </p>
-      </article>
-      <article class="panel">
-        <h2>Что Пользователь Видит Теперь</h2>
-        <ul>
-          <li>Рабочую страницу проекта вместо пустого `404`.</li>
-          <li>Нормальный README и доступный исходный код в репозитории.</li>
-          <li>Отдельный GitHub Release под `2.1`.</li>
-        </ul>
-      </article>
+    <section class="section">
+      <div class="section-head">
+        <h2>Архитектура и изменения</h2>
+        <span>Mirrly.exe + MirrlyRuntime</span>
+      </div>
+      <div class="two-col">
+        <article class="card">
+          <h3>Транспорт, клавиши и поставка</h3>
+          <ul>
+            <li>Подключение по USB и по Wi-Fi (стилизованный QR-код Android 11+, mDNS и ручной код сопряжения).</li>
+            <li>Готовые профили запуска: Баланс, Макс. качество (H.265, 120 FPS) и Низкая задержка.</li>
+            <li>Настраиваемые глобальные и оконные горячие клавиши и пробуждение единственного экземпляра.</li>
+            <li>Фирменный установщик <code>Mirrly-Setup-win-x64.exe</code> (с проверкой VC++ x64) и <code>Mirrly-Portable-win-x64.zip</code>.</li>
+          </ul>
+        </article>
+        <article class="card">
+          <h3>Собранный интерфейс и трей</h3>
+          <ul>
+            <li>Шесть разделов без лишних экранов: Хаб, Wi-Fi Хаб, Устройства, Настройки, Диагностика и Поддержка.</li>
+            <li>Новый маскот Mirrly во всех окнах и QR-кодах, кастомная верхняя панель и маска приватности для IP/серийников.</li>
+            <li>Акриловый виджет трея (ЛКМ/ПКМ) без верхней белой полосы и монохромные иконки с автоподстройкой под тему Windows.</li>
+            <li>Тихий режим без системных тостов; журнал ошибок пишется только в <code>MirrlyRuntime/logs/errors.log</code>.</li>
+          </ul>
+        </article>
+      </div>
     </section>
 
-    <section class="gallery">
-      <div class="shot">
-        <img src="./screenshots/hub-overview.jpg" alt="Hub overview">
-        <span>Основной хаб</span>
+    <section class="section">
+      <div class="section-head">
+        <h2>Интерфейс</h2>
+        <span>Снимки Release-сборки</span>
       </div>
-      <div class="shot">
-        <img src="./screenshots/wifi-hub.jpg" alt="Wi-Fi hub">
-        <span>Wi-Fi onboarding</span>
+      <div class="gallery">
+        <figure class="shot" style="margin:0;">
+          <img src="./screenshots/hub-overview.jpg" alt="Рабочий хаб">
+          <figcaption class="shot-cap">
+            <span>Рабочий хаб и профили запуска</span>
+            <code>Хаб</code>
+          </figcaption>
+        </figure>
+        <figure class="shot" style="margin:0;">
+          <img src="./screenshots/wifi-hub.jpg" alt="Wi-Fi Хаб">
+          <figcaption class="shot-cap">
+            <span>QR-сопряжение и mDNS-обнаружение</span>
+            <code>Wi-Fi Хаб</code>
+          </figcaption>
+        </figure>
+        <figure class="shot" style="margin:0;">
+          <img src="./screenshots/settings.jpg" alt="Настройки">
+          <figcaption class="shot-cap">
+            <span>Настройки окна, горячих клавиш и монохромного трея</span>
+            <code>Настройки</code>
+          </figcaption>
+        </figure>
+        <figure class="shot" style="margin:0;">
+          <img src="./screenshots/setup.jpg" alt="Установщик Mirrly.Setup">
+          <figcaption class="shot-cap">
+            <span>Установщик Windows и проверка зависимостей</span>
+            <code>Mirrly.Setup</code>
+          </figcaption>
+        </figure>
       </div>
-      <div class="shot">
-        <img src="./screenshots/settings.jpg" alt="Settings">
-        <span>Настройки и профили</span>
+    </section>
+    <section class="section">
+      <div class="section-head">
+        <h2>Экосистема MirrlyDev</h2>
+        <span>Связанные проекты</span>
       </div>
-      <div class="shot">
-        <img src="./screenshots/diagnostics.jpg" alt="Diagnostics">
-        <span>Диагностика и валидация</span>
+      <div class="two-col">
+        <article class="card">
+          <h3>Приложения</h3>
+          <ul>
+            <li><a href="https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy">Mirrly TG Proxy</a> — локальный MTProto/SOCKS5-шлюз и WARP MASQUE для Android.</li>
+            <li><a href="https://github.com/joycecurcirt539-dot/MirrlyGram">MirrlyGram</a> — клиент Telegram для Android со встроенным ядром <code>mirrlyengine</code>.</li>
+            <li><a href="https://github.com/joycecurcirt539-dot/zapret-mirrly-gui">Zapret Mirrly GUI</a> — WinUI 3 оболочка для <code>zapret2</code> и прокси-движка <code>Mirrlyengine V6</code>.</li>
+          </ul>
+        </article>
+        <article class="card">
+          <h3>Ядро, тесты и портал</h3>
+          <ul>
+            <li><a href="https://github.com/joycecurcirt539-dot/mirrlyengine">mirrlyengine</a> — кроссплатформенное прокси-ядро на Rust для пяти ОС.</li>
+            <li><a href="https://github.com/joycecurcirt539-dot/MirrlyBench">MirrlyBench</a> — изолированный бенчмарк прокси-движков и батареи.</li>
+            <li><a href="https://joycecurcirt539-dot.github.io/Mirrly-TG-Proxy-Web/">Портал MirrlyDev</a> — релизы, скриншоты и проверка SHA-256.</li>
+          </ul>
+        </article>
       </div>
     </section>
   </main>
-  <div class="footer wrap">
-    Mirrly 2.1 • GitHub Pages entrypoint • Full-source public repository
-  </div>
-  <!-- Pages refresh: 2026-04-22T04:51Z -->
+
+  <footer class="wrap footer">
+    <span>Mirrly (GPLv3) на основе Genymobile/scrcpy 5.1</span>
+    <span>Поддержка: <a href="https://pay.cloudtips.ru/p/e8c24aee">CloudTips</a> · <a href="https://tips.yandex.ru/guest/payment/3754149">Яндекс Чаевые</a> · <a href="https://dalink.to/cartneyzix">DaLink</a></span>
+  </footer>
 </body>
 </html>

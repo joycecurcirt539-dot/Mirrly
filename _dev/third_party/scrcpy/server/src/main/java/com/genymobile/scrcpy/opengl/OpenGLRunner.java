@@ -1,6 +1,7 @@
 package com.genymobile.scrcpy.opengl;
 
-import com.genymobile.scrcpy.device.Size;
+import com.genymobile.scrcpy.model.Size;
+import com.genymobile.scrcpy.util.Threads;
 
 import android.graphics.SurfaceTexture;
 import android.opengl.EGL14;
@@ -15,13 +16,12 @@ import android.os.Handler;
 import android.os.HandlerThread;
 import android.view.Surface;
 
-import java.util.concurrent.Semaphore;
+import java.util.concurrent.Callable;
 
 public final class OpenGLRunner {
 
     private static HandlerThread handlerThread;
     private static Handler handler;
-    private static boolean quit;
 
     private EGLDisplay eglDisplay;
     private EGLContext eglContext;
@@ -47,32 +47,19 @@ public final class OpenGLRunner {
 
     public static synchronized void initOnce() {
         if (handlerThread == null) {
-            if (quit) {
-                throw new IllegalStateException("Could not init OpenGLRunner after it is quit");
-            }
             handlerThread = new HandlerThread("OpenGLRunner");
             handlerThread.start();
             handler = new Handler(handlerThread.getLooper());
         }
     }
 
-    public static void quit() {
+    public static void shutdown() throws InterruptedException {
         HandlerThread thread;
         synchronized (OpenGLRunner.class) {
             thread = handlerThread;
-            quit = true;
         }
         if (thread != null) {
             thread.quitSafely();
-        }
-    }
-
-    public static void join() throws InterruptedException {
-        HandlerThread thread;
-        synchronized (OpenGLRunner.class) {
-            thread = handlerThread;
-        }
-        if (thread != null) {
             thread.join();
         }
     }
@@ -80,38 +67,24 @@ public final class OpenGLRunner {
     public Surface start(Size inputSize, Size outputSize, Surface outputSurface) throws OpenGLException {
         initOnce();
 
-        // Simulate CompletableFuture, but working for all Android versions
-        final Semaphore sem = new Semaphore(0);
-        Throwable[] throwableRef = new Throwable[1];
-
         // The whole OpenGL execution must be performed on a Handler, so that SurfaceTexture.setOnFrameAvailableListener() works correctly.
         // See <https://github.com/Genymobile/scrcpy/issues/5444>
-        handler.post(() -> {
-            try {
-                run(inputSize, outputSize, outputSurface);
-            } catch (Throwable throwable) {
-                throwableRef[0] = throwable;
-            } finally {
-                sem.release();
-            }
-        });
-
         try {
-            sem.acquire();
-        } catch (InterruptedException e) {
-            // Behave as if this method call was synchronous
-            Thread.currentThread().interrupt();
-        }
-
-        Throwable throwable = throwableRef[0];
-        if (throwable != null) {
+            Threads.executeSynchronouslyOn(handler, new Callable<Void>() {
+                @Override
+                public Void call() throws Exception {
+                    run(inputSize, outputSize, outputSurface);
+                    return null;
+                }
+            });
+        } catch (Throwable throwable) {
             if (throwable instanceof OpenGLException) {
                 throw (OpenGLException) throwable;
             }
             throw new OpenGLException("Asynchronous OpenGL runner init failed", throwable);
         }
 
-        // Synchronization is ok: inputSurface is written before sem.release() and read after sem.acquire()
+        // Synchronization is ok: executeSynchronouslyOn() returns only after the callable (which writes inputSurface) has completed
         return inputSurface;
     }
 
@@ -135,6 +108,7 @@ public final class OpenGLRunner {
                 EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
                 EGL14.EGL_NONE
         };
+        // @formatter:on
 
         EGLConfig[] configs = new EGLConfig[1];
         int[] numConfigs = new int[1];
@@ -150,6 +124,8 @@ public final class OpenGLRunner {
                 EGL14.EGL_CONTEXT_CLIENT_VERSION, 2,
                 EGL14.EGL_NONE
         };
+        // @formatter:on
+
         eglContext = EGL14.eglCreateContext(eglDisplay, eglConfig, EGL14.EGL_NO_CONTEXT, contextAttribList, 0);
         if (eglContext == null) {
             EGL14.eglTerminate(eglDisplay);
@@ -224,35 +200,33 @@ public final class OpenGLRunner {
     }
 
     public void stopAndRelease() {
-        final Semaphore sem = new Semaphore(0);
-
-        handler.post(() -> {
-            stopped = true;
-            surfaceTexture.setOnFrameAvailableListener(null, handler);
-
-            filter.release();
-
-            int[] textures = {textureId};
-            GLES20.glDeleteTextures(1, textures, 0);
-            GLUtils.checkGlError();
-
-            EGL14.eglDestroySurface(eglDisplay, eglSurface);
-            EGL14.eglDestroyContext(eglDisplay, eglContext);
-            EGL14.eglTerminate(eglDisplay);
-            eglDisplay = EGL14.EGL_NO_DISPLAY;
-            eglContext = EGL14.EGL_NO_CONTEXT;
-            eglSurface = EGL14.EGL_NO_SURFACE;
-            surfaceTexture.release();
-            inputSurface.release();
-
-            sem.release();
-        });
-
         try {
-            sem.acquire();
-        } catch (InterruptedException e) {
-            // Behave as if this method call was synchronous
-            Thread.currentThread().interrupt();
+            Threads.executeSynchronouslyOn(handler, () -> {
+                stopped = true;
+                surfaceTexture.setOnFrameAvailableListener(null, handler);
+
+                filter.release();
+
+                int[] textures = {textureId};
+                GLES20.glDeleteTextures(1, textures, 0);
+                GLUtils.checkGlError();
+
+                EGL14.eglDestroySurface(eglDisplay, eglSurface);
+                EGL14.eglDestroyContext(eglDisplay, eglContext);
+                EGL14.eglTerminate(eglDisplay);
+                eglDisplay = EGL14.EGL_NO_DISPLAY;
+                eglContext = EGL14.EGL_NO_CONTEXT;
+                eglSurface = EGL14.EGL_NO_SURFACE;
+                surfaceTexture.release();
+                inputSurface.release();
+
+                return null;
+            });
+        } catch (RuntimeException | Error e) {
+            throw e;
+        } catch (Throwable t) {
+            // Cannot happen: the callable does not throw any checked exception
+            throw new AssertionError(t);
         }
     }
 }

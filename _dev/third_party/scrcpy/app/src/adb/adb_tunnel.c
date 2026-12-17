@@ -9,7 +9,9 @@
 
 static bool
 listen_on_port(struct sc_intr *intr, sc_socket socket, uint16_t port) {
-    return net_listen_intr(intr, socket, IPV4_LOCALHOST, port, 1);
+    // The server may open up to 3 connections (video, audio and control), so
+    // use a backlog of 3
+    return net_listen_intr(intr, socket, IPV4_LOCALHOST, port, 3);
 }
 
 static bool
@@ -20,7 +22,7 @@ enable_tunnel_reverse_any_port(struct sc_adb_tunnel *tunnel,
     uint16_t port = port_range.first;
     for (;;) {
         if (!sc_adb_reverse(intr, serial, device_socket_name, port,
-                            SC_ADB_SILENT)) {
+                            SC_ADB_NO_STDOUT)) {
             // the command itself failed, it will fail on any port
             return false;
         }
@@ -52,7 +54,7 @@ enable_tunnel_reverse_any_port(struct sc_adb_tunnel *tunnel,
 
         // failure, disable tunnel and try another port
         if (!sc_adb_reverse_remove(intr, serial, device_socket_name,
-                                SC_ADB_SILENT)) {
+                                SC_ADB_NO_STDOUT)) {
             LOGW("Could not remove reverse tunnel on port %" PRIu16, port);
         }
 
@@ -84,7 +86,7 @@ enable_tunnel_forward_any_port(struct sc_adb_tunnel *tunnel,
     uint16_t port = port_range.first;
     for (;;) {
         if (sc_adb_forward(intr, serial, port, device_socket_name,
-                           SC_ADB_SILENT)) {
+                           SC_ADB_NO_STDOUT)) {
             // success
             tunnel->local_port = port;
             tunnel->enabled = true;
@@ -152,10 +154,10 @@ sc_adb_tunnel_close(struct sc_adb_tunnel *tunnel, struct sc_intr *intr,
     bool ret;
     if (tunnel->forward) {
         ret = sc_adb_forward_remove(intr, serial, tunnel->local_port,
-                                    SC_ADB_SILENT);
+                                    SC_ADB_NO_STDOUT);
     } else {
         ret = sc_adb_reverse_remove(intr, serial, device_socket_name,
-                                    SC_ADB_SILENT);
+                                    SC_ADB_NO_STDOUT);
 
         assert(tunnel->server_socket != SC_SOCKET_NONE);
         if (!net_close(tunnel->server_socket)) {

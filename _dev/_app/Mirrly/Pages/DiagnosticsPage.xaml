@@ -9,8 +9,8 @@
     <Grid
         x:Name="RootLayout"
         Padding="{StaticResource PagePadding}"
-        ColumnSpacing="8"
-        RowSpacing="18">
+        ColumnSpacing="16"
+        RowSpacing="14">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto" />
@@ -20,192 +20,206 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Border Style="{StaticResource GlassCardStyle}" Padding="18">
-            <Grid ColumnSpacing="28">
+        <!-- Compact Header + Scenario Controls -->
+        <Border Style="{StaticResource MirrlyCompactCardStyle}" Padding="14">
+            <Grid ColumnSpacing="16">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" MinWidth="320" />
+                    <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <Grid
-                    MaxWidth="720"
-                    RowSpacing="5"
-                    HorizontalAlignment="Left"
-                    VerticalAlignment="Center">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
+                <StackPanel Spacing="2" VerticalAlignment="Center">
                     <TextBlock Text="Диагностика" Style="{StaticResource PremiumPageTitleStyle}" />
                     <TextBlock
                         x:Name="HeaderStatusTextBlock"
-                        Grid.Row="1"
-                        Text="Проверка идет прямо в Mirrly: справа экран телефона, слева понятный ход проверки."
-                        Style="{StaticResource PremiumSubtitleStyle}"
-                        HorizontalAlignment="Left"
-                        TextAlignment="Left"
-                        TextWrapping="WrapWholeWords"
-                        MaxWidth="680" />
-                </Grid>
+                        Text="Проверка видео, звука и задержки прямо на экране телефона."
+                        Style="{StaticResource PremiumSubtitleStyle}" />
+                </StackPanel>
 
-                <Grid
-                    Grid.Column="1"
-                    ColumnSpacing="16"
-                    RowSpacing="6"
-                    HorizontalAlignment="Right"
-                    VerticalAlignment="Center">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="130" />
-                        <ColumnDefinition Width="130" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-
-                    <TextBlock
-                        Text="Матрица"
-                        Style="{StaticResource MirrlyTextSmallStyle}"
-                        FontWeight="SemiBold" />
-                    <TextBlock
-                        Grid.Column="1"
-                        Text="Сек/сценарий"
-                        Style="{StaticResource MirrlyTextSmallStyle}"
-                        FontWeight="SemiBold" />
-
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                     <ComboBox
                         x:Name="MatrixComboBox"
-                        Grid.Row="1"
-                        Width="130">
+                        Header="Матрица"
+                        Width="126">
                         <ComboBoxItem Content="Быстрая" Tag="quick" IsSelected="True" />
                         <ComboBoxItem Content="Полная" Tag="full" />
                     </ComboBox>
 
                     <ComboBox
                         x:Name="HoldSecondsComboBox"
-                        Grid.Row="1"
-                        Grid.Column="1"
-                        Width="130">
-                        <ComboBoxItem Content="15" Tag="15" />
-                        <ComboBoxItem Content="30" Tag="30" />
-                        <ComboBoxItem Content="45" Tag="45" IsSelected="True" />
-                        <ComboBoxItem Content="90" Tag="90" />
-                        <ComboBoxItem Content="120" Tag="120" />
+                        Header="Длительность"
+                        Width="112">
+                        <ComboBoxItem Content="15 сек" Tag="15" />
+                        <ComboBoxItem Content="30 сек" Tag="30" />
+                        <ComboBoxItem Content="45 сек" Tag="45" IsSelected="True" />
+                        <ComboBoxItem Content="90 сек" Tag="90" />
+                        <ComboBoxItem Content="120 сек" Tag="120" />
                     </ComboBox>
 
-                    <StackPanel
-                        Grid.Row="1"
-                        Grid.Column="2"
-                        Orientation="Horizontal"
-                        Spacing="8"
-                        VerticalAlignment="Center">
-                        <Button x:Name="StartButton" Click="StartButton_Click" Padding="14,8">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <FontIcon Glyph="&#xE768;" FontSize="13" />
-                                <TextBlock Text="Запустить" />
-                            </StackPanel>
-                        </Button>
-                        <Button x:Name="StopButton" Click="StopButton_Click" Padding="14,8" IsEnabled="False">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <FontIcon Glyph="&#xE71A;" FontSize="13" />
-                                <TextBlock Text="Стоп" />
-                            </StackPanel>
-                        </Button>
-                    </StackPanel>
-                </Grid>
+                    <Button
+                        x:Name="StartButton"
+                        Click="StartButton_Click"
+                        Style="{StaticResource PremiumAccentButtonStyle}"
+                        VerticalAlignment="Bottom"
+                        Height="34"
+                        Padding="14,0">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE768;" FontSize="12" />
+                            <TextBlock Text="Запустить" FontSize="12.5" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button
+                        x:Name="StopButton"
+                        Click="StopButton_Click"
+                        Style="{StaticResource MirrlyDangerButtonStyle}"
+                        VerticalAlignment="Bottom"
+                        Height="34"
+                        Padding="12,0"
+                        IsEnabled="False">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE71A;" FontSize="12" />
+                            <TextBlock Text="Стоп" FontSize="12.5" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
             </Grid>
         </Border>
 
-        <Border Grid.Row="1" Style="{StaticResource GlassCardStyle}" Padding="16">
+        <!-- Diagnostic Output Card -->
+        <Border Grid.Row="1" Style="{StaticResource MirrlyCompactCardStyle}" Padding="14">
             <Grid RowSpacing="10">
                 <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <Grid ColumnSpacing="12">
+                <Grid ColumnSpacing="10">
                     <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="Ход проверки" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                    <Button
-                        x:Name="CopyLogsButton"
-                        Grid.Column="1"
-                        Click="CopyLogsButton_Click"
-                        Padding="10,4"
-                        MinWidth="0"
-                        VerticalAlignment="Center"
-                        ToolTipService.ToolTip="Скопировать лог">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon Glyph="&#xE8C8;" FontSize="11" />
-                            <TextBlock Text="Копировать" FontSize="12" />
-                        </StackPanel>
-                    </Button>
+                    <TextBlock Text="ХОД ПРОВЕРКИ" Style="{StaticResource MirrlySectionLabelStyle}" VerticalAlignment="Center" />
                     <TextBlock
                         x:Name="CurrentScenarioTextBlock"
+                        Grid.Column="1"
+                        Text="Не запущено"
+                        FontSize="12"
+                        Foreground="{StaticResource MirrlyAccentBrush}"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center" />
+                    <Button
+                        x:Name="CopyLogsButton"
                         Grid.Column="2"
-                        Text="Пока ничего не запущено"
-                        Style="{StaticResource MirrlyTextSmallStyle}"
-                        Opacity="0.78" />
+                        Click="CopyLogsButton_Click"
+                        Padding="9,4"
+                        ToolTipService.ToolTip="Копировать вывод">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <FontIcon x:Name="CopyLogsIcon" Glyph="&#xE8C8;" FontSize="11.5" />
+                            <TextBlock x:Name="CopyLogsButtonText" Text="Копировать" FontSize="12" />
+                        </StackPanel>
+                    </Button>
                 </Grid>
+
+                <InfoBar
+                    x:Name="ActiveSessionConflictBar"
+                    Grid.Row="1"
+                    IsOpen="False"
+                    IsClosable="True"
+                    Severity="Warning"
+                    Visibility="Collapsed"
+                    Title="Активна трансляция"
+                    Closed="ActiveSessionConflictBar_Closed">
+                    <InfoBar.ActionButton>
+                        <Button
+                            x:Name="ConfirmPauseAndStartButton"
+                            Content="Пауза и запуск"
+                            Click="ConfirmPauseAndStartButton_Click" />
+                    </InfoBar.ActionButton>
+                </InfoBar>
 
                 <TextBox
                     x:Name="OutputTextBox"
-                    Grid.Row="1"
+                    Grid.Row="2"
                     IsReadOnly="True"
                     AcceptsReturn="True"
                     TextWrapping="Wrap"
                     FontFamily="Cascadia Mono"
-                    FontSize="12" />
+                    FontSize="12"
+                    Style="{StaticResource PremiumTextBoxStyle}" />
             </Grid>
         </Border>
 
-        <Grid
-            x:Name="PhonePreviewCard"
-            Grid.Column="1"
-            Grid.RowSpan="2"
-            Margin="0,0,0,0">
+        <!-- Obsidian Phone Preview Bezel -->
+        <Grid x:Name="PhonePreviewCard" Grid.Column="1" Grid.RowSpan="2">
             <Border
                 x:Name="PhoneDeviceShell"
                 HorizontalAlignment="Right"
                 VerticalAlignment="Bottom"
-                Margin="0,0,8,8"
-                Background="#080808"
-                BorderBrush="#2B2B2B"
+                Background="{StaticResource MirrlyChromeBgBrush}"
+                BorderBrush="#242E40"
                 BorderThickness="1"
                 CornerRadius="12"
-                Padding="5">
-                <Border
-                    x:Name="PhonePreviewViewport"
-                    Background="#050505"
-                    CornerRadius="8"
-                    Width="294"
-                    Height="654">
-                    <Grid x:Name="PhonePreviewHost" SizeChanged="PhonePreviewHost_SizeChanged">
-                        <SwapChainPanel
-                            x:Name="DiagnosticVideoSurfacePanel"
-                            HorizontalAlignment="Stretch"
-                            VerticalAlignment="Stretch"
-                            Visibility="Collapsed" />
-                        <StackPanel
-                            x:Name="PhonePreviewPlaceholderPanel"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center"
-                            Spacing="10">
-                            <FontIcon Glyph="&#xE8EA;" FontSize="36" Opacity="0.4" HorizontalAlignment="Center" />
+                Padding="0">
+                <Grid RowSpacing="0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="32" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Grid
+                        Grid.Row="0"
+                        Padding="10,0,10,0"
+                        BorderBrush="#1E2634"
+                        BorderThickness="0,0,0,1">
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <Ellipse Width="6.5" Height="6.5" Fill="{StaticResource DeviceMutedBrush}" />
                             <TextBlock
-                                x:Name="PhonePreviewPlaceholderText"
-                                Text="Матрица еще не запущена."
-                                Style="{StaticResource MirrlyTextSmallStyle}"
-                                TextAlignment="Center"
-                                TextWrapping="Wrap"
-                                MaxWidth="240" />
+                                Text="ЭКРАН ТЕСТА"
+                                FontSize="10"
+                                FontFamily="Cascadia Mono"
+                                FontWeight="SemiBold"
+                                Foreground="{StaticResource MirrlyTextMutedBrush}" />
                         </StackPanel>
                     </Grid>
-                </Border>
+
+                    <Border
+                        Grid.Row="1"
+                        Background="#06080B"
+                        CornerRadius="0,0,12,12"
+                        Padding="4">
+                        <Border
+                            x:Name="PhonePreviewViewport"
+                            Background="#05070A"
+                            CornerRadius="8"
+                            Width="280"
+                            Height="620">
+                            <Grid x:Name="PhonePreviewHost" SizeChanged="PhonePreviewHost_SizeChanged">
+                                <SwapChainPanel
+                                    x:Name="DiagnosticVideoSurfacePanel"
+                                    HorizontalAlignment="Stretch"
+                                    VerticalAlignment="Stretch"
+                                    Visibility="Collapsed" />
+                                <StackPanel
+                                    x:Name="PhonePreviewPlaceholderPanel"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Spacing="8">
+                                    <FontIcon Glyph="&#xE8EA;" FontSize="30" Foreground="{StaticResource MirrlyTextMutedBrush}" HorizontalAlignment="Center" />
+                                    <TextBlock
+                                        x:Name="PhonePreviewPlaceholderText"
+                                        Text="Матрица не запущена"
+                                        Style="{StaticResource MirrlyTextSmallStyle}"
+                                        TextAlignment="Center"
+                                        TextWrapping="Wrap"
+                                        MaxWidth="220" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </Border>
+                </Grid>
             </Border>
         </Grid>
     </Grid>

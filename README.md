@@ -1,295 +1,259 @@
-РАЗРАБОТКА ВРЕМЕННО ПРИОСТАНОВЛЕНА, ОСНОВНОЙ УПОР НА Mirrly TG Proxy.
+<div align="center">
 
-# Mirrly
+<img src="_dev/_app/Mirrly/Assets/SidebarLogoNav.png" alt="Mirrly Logo" width="160" />
 
-> **Mirrly 2.1** — portable Windows-приложение для Android screen mirroring и remote control через USB и Wi-Fi, с QR pairing, live preview, профилями качества и собственным native runtime.
+# Mirrly для Windows
 
-Mirrly — это готовая Windows-оболочка для [scrcpy](https://scrcpy.dev/). Приложение упрощает запуск трансляции Android-устройства на ПК: не нужно помнить команды `adb` и `scrcpy`, все основные действия вынесены в удобный интерфейс WinUI.
+**Десктопное приложение (WinUI 3 / .NET 10) для вывода экрана Android на ПК и управления устройством по USB и Wi-Fi поверх нативного движка `Mirrly.Native.dll` (`scrcpy 5.1` + `SDL3` + `D3D11` + `WASAPI`)**
 
-В релизе `2.1` репозиторий снова содержит **полный исходный код**, а публичная страница проекта вынесена в `docs/` для GitHub Pages, чтобы сайт и репозиторий больше не конфликтовали между собой.
+<br/>
 
-Полезные ссылки:
+[![Windows](https://img.shields.io/badge/Windows-10_1809%2B_%2F_11_(x64)-1E293B?logo=windows&logoColor=0078D6)](#2-системные-требования-и-совместимость)
+[![.NET 10](https://img.shields.io/badge/.NET-10.0-1E293B?logo=dotnet&logoColor=512BD4)](_dev/_app/Mirrly/Mirrly.csproj)
+[![WinUI 3](https://img.shields.io/badge/UI-WinUI_3-1E293B?logo=windows&logoColor=005A9E)](https://learn.microsoft.com/windows/apps/winui/winui3/)
+[![scrcpy 5.1](https://img.shields.io/badge/Engine-scrcpy_5.1_%2B_SDL3-1E293B?logo=android&logoColor=3DDC84)](https://github.com/Genymobile/scrcpy)
+[![Render](https://img.shields.io/badge/Render-D3D11_%2B_WASAPI-1E293B)](#3-архитектура-и-нативный-движок)
+<br/>
+[![Release](https://img.shields.io/badge/Релиз-v5.1.0-1E293B?logo=github&logoColor=4DA3FF)](https://github.com/joycecurcirt539-dot/Mirrly/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/joycecurcirt539-dot/Mirrly/total?color=1E293B&logo=github&logoColor=0088CC)](https://github.com/joycecurcirt539-dot/Mirrly/releases)
+[![Stars](https://img.shields.io/github/stars/joycecurcirt539-dot/Mirrly?color=1E293B&logo=github&logoColor=F5A623)](https://github.com/joycecurcirt539-dot/Mirrly/stargazers)
+[![Closed Issues](https://img.shields.io/github/issues-closed/joycecurcirt539-dot/Mirrly?color=1E293B&logo=github&logoColor=28A745)](https://github.com/joycecurcirt539-dot/Mirrly/issues?q=is%3Aissue+is%3Aclosed)
+[![Issues](https://img.shields.io/github/issues/joycecurcirt539-dot/Mirrly?color=1E293B&logo=github&logoColor=E53935)](https://github.com/joycecurcirt539-dot/Mirrly/issues)
+<br/>
+[![Telegram](https://img.shields.io/badge/Telegram-@WhyOKyHb-1E293B?logo=telegram&logoColor=26A5E4)](https://t.me/WhyOKyHb)
+[![Delivery](https://img.shields.io/badge/Формат-Setup_%2B_Portable_x64-1E293B?logo=windows&logoColor=4DA3FF)](https://github.com/joycecurcirt539-dot/Mirrly/releases/latest)
+[![Pages](https://img.shields.io/badge/Витрина-GitHub_Pages-1E293B)](https://joycecurcirt539-dot.github.io/Mirrly/)
+[![Changelog](https://img.shields.io/badge/CHANGELOG-1E293B)](CHANGELOG.md)
+[![License](https://img.shields.io/badge/GPLv3-1E293B)](LICENSE)
 
-- [GitHub Pages](https://joycecurcirt539-dot.github.io/Mirrly/)
-- [Releases](https://github.com/joycecurcirt539-dot/Mirrly/releases)
-- [Исходный код WinUI-приложения](_dev/_app/Mirrly)
-- [Native runtime](_dev/_native/Mirrly.Native)
+*Нативная трансляция экрана и звука Android без запуска консольных окон `scrcpy.exe`: встроенный `ADB`, QR-подключение Android 11+ с обновлённым маскотом, профили качества до 120 FPS, глобальные горячие клавиши, акриловый виджет в системном трее с монохромными иконками под тему Windows и отдельный установщик Windows.*
 
-Текущий пользовательский формат — portable-папка: скачиваешь архив, распаковываешь его и запускаешь `Mirrly.exe`. Приложение работает через собственный native runtime: `adb`, `scrcpy-server` и `Mirrly.Native.dll`.
+---
 
-В рабочем проекте две понятные зоны:
+<h3>Поддержать разработку</h3>
 
-- `_dev/` — все, что относится к разработке: исходники WinUI, встроенные бинарники `adb/scrcpy`, support-файлы, docs и скриншоты.
-- `_release/` — локальная релизная сборка и архив, из которых публикуется GitHub Release.
+Mirrly распространяется бесплатно и с открытым исходным кодом. Поддержать развитие проекта можно по СБП, банковской картой или через кошельки:
 
-Если тебе нужно просто запустить приложение, не лезь в `_dev` — работай только с релизным архивом из GitHub Releases или с `_release/Mirrly-Portable/Mirrly.exe` в локальной рабочей копии.
+<br/>
 
-## Что Изменилось В 2.1
+[![CloudTips](https://img.shields.io/badge/CloudTips-СБП_%C2%B7_Mir_Pay-1E293B?style=for-the-badge&labelColor=0F172A&logo=contactlesspayment&logoColor=00E676)](https://pay.cloudtips.ru/p/e8c24aee)
+&nbsp;
+[![Яндекс Чаевые](https://img.shields.io/badge/Яндекс_Чаевые-СБП_%C2%B7_Яндекс_Пэй-1E293B?style=for-the-badge&labelColor=0F172A&logo=lightning&logoColor=FFCC00)](https://tips.yandex.ru/guest/payment/3754149)
+&nbsp;
+[![DaLink](https://img.shields.io/badge/DaLink-Карты_%C2%B7_Кошельки-1E293B?style=for-the-badge&labelColor=0F172A&logo=githubsponsors&logoColor=26A5E4)](https://dalink.to/cartneyzix)
 
-- публичный репозиторий снова переведён в full-source режим;
-- GitHub Pages вынесены в `docs/`, а не смешиваются с основным деревом проекта;
-- release-only/showcase-only схема убрана;
-- страница проекта снова может одновременно показывать релиз и не скрывать исходники;
-- релиз `2.1` публикуется как нормальный GitHub Release с asset-архивом.
+---
 
-## Авторы и благодарности
+</div>
 
-Mirrly опирается на upstream-проект scrcpy.
+## Оглавление
 
-- Прошлый разработчик / upstream-основа: [scrcpy](https://scrcpy.dev/)
-- GitHub upstream-проекта: [Genymobile/scrcpy](https://github.com/Genymobile/scrcpy)
-- Текущий разработчик этой сборки Mirrly: [joycecurcirt539-dot](https://github.com/joycecurcirt539-dot)
+1. [Что такое Mirrly](#1-что-такое-mirrly)
+2. [Системные требования и совместимость](#2-системные-требования-и-совместимость)
+3. [Архитектура и нативный движок](#3-архитектура-и-нативный-движок)
+4. [Ключевые возможности](#4-ключевые-возможности)
+5. [Галерея интерфейса](#5-галерея-интерфейса)
+6. [Установка и быстрый старт](#6-установка-и-быстрый-старт)
+7. [Горячие клавиши и системный трей](#7-горячие-клавиши-и-системный-трей)
+8. [Структура проекта и сборка из исходников](#8-структура-проекта-и-сборка-из-исходников)
+9. [Проверка целостности (SHA-256)](#9-проверка-целостности-sha-256)
+10. [Экосистема MirrlyDev](#10-экосистема-mirrlydev)
+11. [Благодарности и лицензия](#11-благодарности-и-лицензия)
 
-Mirrly не является официальным приложением scrcpy. Это отдельная desktop-оболочка, которая упаковывает и автоматизирует работу со `scrcpy`, `adb`, Wi‑Fi Debugging и пользовательскими профилями запуска.
+---
 
-## Как устроен проект
+## 1. Что такое Mirrly
 
-### Для разработки
+**Mirrly** — клиент для Windows на базе WinUI 3 и `.NET 10`, который выводит экран Android-смартфона на монитор и позволяет управлять телефоном мышью и клавиатурой без ввода консольных команд.
 
-Вся разработка лежит в `_dev/`:
+В отличие от ручного запуска `scrcpy.exe`, Mirrly объединяет все этапы работы в одном тёмном интерфейсе:
+* встроенный встраиваемый C-движок **`Mirrly.Native.dll`** поверх **`Genymobile/scrcpy v5.1`**, **`SDL3`**, **`FFmpeg`**, **Direct3D 11** и **WASAPI**;
+* автоматическое развёртывание и проверка хэшей `ADB` и `scrcpy-server` в каталог `MirrlyRuntime`;
+* три готовых профиля качества («Баланс», «Макс. качество», «Низкая задержка») и синхронизация параметров с `mirrly-settings.ini`;
+* два варианта поставки: графический установщик **`Mirrly-Setup-win-x64.exe`** и портативный архив **`Mirrly-Portable-win-x64.zip`**.
 
-- `_dev/_app/Mirrly` — сам WinUI-проект
-- `_dev/_bin/scrcpy` — локальные ADB-компоненты и `scrcpy-server` для сборки runtime
-- `_dev/_support` — конфиг, Wi‑Fi ассеты и прочие support-файлы
-- `_dev/docs` — документация и release notes
-- `_dev/screenshots` — скриншоты для README и релиза
+---
 
-### Для запуска приложения
+## 2. Системные требования и совместимость
 
-Готовое приложение лежит в `_release/`:
+| Параметр | Минимальное / рекомендуемое требование |
+| :--- | :--- |
+| **Операционная система** | **Windows 10 версии 1809 (сборка 17763) или новее** либо **Windows 11** |
+| **Архитектура ПК** | Строго **64-bit (`x64`)** |
+| **Версия Android** | **Android 11+** для беспроводной отладки и QR-сопряжения, **Android 5.0+** для USB |
+| **Зависимости Windows** | `Microsoft Visual C++ 2015-2022 Redistributable (x64)` (при запуске `Mirrly-Setup` проверяется и ставится автоматически) |
+| **Свободное место** | От **350 МБ** на диске |
 
-- `_release/Mirrly-Portable/Mirrly.exe` — единственная правильная точка запуска для пользователя
-- `_release/Mirrly-Portable-win-x64.zip` — архив, который можно отдавать как релиз
+> [!WARNING]
+> **Windows 7, Windows 8, Windows 8.1 и 32-разрядная Windows (`x86`) не поддерживаются.** Приложение использует WinUI 3 (`Windows App SDK 1.8`) и `.NET 10`, требующие системные API не ниже Windows 10 1809 x64.
 
-Если тебе нужно просто пользоваться Mirrly, исходники из `_dev` для этого не нужны.
+---
 
-## Что умеет Mirrly
-
-- Показывает Android-устройства, подключенные по USB.
-- Работает с беспроводочной отладкой Android по Wi‑Fi.
-- Позволяет связать телефон через QR-код прямо из приложения.
-- Поддерживает ручное связывание по `IP:port` и pairing code.
-- Запускает обычную трансляцию экрана через scrcpy.
-- Запускает низколатентный профиль для игр и быстрого отклика.
-- Запускает скрытый/фоновый профиль.
-- Дает настраивать scrcpy через интерфейс, а не через ручные команды.
-
-## Скриншоты
-
-| USB Хаб | Wi‑Fi Хаб |
-| --- | --- |
-| ![USB Хаб](_dev/screenshots/usb-hub.png) | ![Wi‑Fi Хаб](_dev/screenshots/wifi-hub.png) |
-| Настройки | Логи ошибок |
-| ![Настройки](_dev/screenshots/settings.png) | ![Логи ошибок](_dev/screenshots/logs.png) |
-
-Скрин экрана телефона:
-
-![Экран телефона](_dev/screenshots/phone-screen.png)
-
-## Системные требования
-
-- Windows 10 или Windows 11 `x64`
-- Android-устройство с Android 11 или новее
-- USB-кабель для проводного режима
-- Общая локальная сеть для режима Wi‑Fi
-
-## Как скачать и запустить
-
-Рекомендуемый вариант:
-
-1. Открой страницу [Releases](https://github.com/joycecurcirt539-dot/Mirrly/releases).
-2. Скачай `Mirrly-Portable-win-x64.zip`.
-3. Распакуй архив в обычную папку, например `C:\Apps\Mirrly`.
-4. Запусти `Mirrly.exe`.
-5. Приложение использует папку `MirrlyRuntime` рядом с `Mirrly.exe`.
-
-Внутри локальной рабочей копии готовая portable-папка лежит в `_release/Mirrly-Portable`.
-
-## Структура portable-версии
+## 3. Архитектура и нативный движок
 
 ```text
-_release/
-  Mirrly-Portable/
-    Mirrly.exe
-    README.txt
-    SIZE-REPORT.txt
-    MirrlyRuntime/
++-----------------------------------------------------------------------------+
+| Mirrly UI (WinUI 3 / .NET 10)                                               |
+|  - Хаб (устройства, профили, встроенный предпросмотр, журнал запуска)       |
+|  - Wi-Fi Хаб (QR QRCoder, mDNS-поиск, сопряжение по коду, смена порта)      |
+|  - Устройства, Настройки (mirrly-settings.ini), Диагностика, Поддержка      |
+|  - Акриловый виджет трея (ЛКМ / ПКМ), глобальные горячие клавиши           |
++--------------------------------------+--------------------------------------+
+                                       | C ABI (13 экспортируемых функций)
+                                       v
++-----------------------------------------------------------------------------+
+| Mirrly.Native.dll (C11 + SDL3 + FFmpeg)                                     |
+|  - sc_demuxer / sc_decoder (scrcpy 5.1) -> Direct3D 11 SwapChain            |
+|  - Аудиопоток -> WASAPI AudioRenderer с выбором устройства и громкости       |
+|  - Ввод мыши, клавиатуры и экранных кнопок (Назад / Домой / Недавние)       |
++--------------------------------------+--------------------------------------+
+                                       | USB / Wi-Fi ADB (mirrly-runtime)
+                                       v
++-----------------------------------------------------------------------------+
+| Android-устройство (scrcpy-server v5.1)                                     |
++-----------------------------------------------------------------------------+
 ```
 
-Если ты работаешь в самом проекте, ориентируйся так:
+---
+
+## 4. Ключевые возможности
+
+* **USB и Wi-Fi без настройки окружения**: встроенные `ADB` и `scrcpy-server v5.1` разворачиваются и проверяются по SHA-256 при первом запуске; при установке в защищённую папку `Program Files` рабочее состояние автоматически размещается в `%LOCALAPPDATA%\Mirrly\MirrlyRuntime`.
+* **QR-сопряжение и mDNS**: на экран «Wi-Fi Хаб» выводится стилизованный QR-код Android 11+ с новым маскотом Mirrly, а рядом доступны ручной ввод кода и быстрое переподключение по порту.
+* **Три профиля запуска и нативные кодеки**:
+  * `Баланс` — `H.264`, `60 FPS`, `10 Мбит/с`, `Opus 128K`
+  * `Макс. качество` — `H.265`, `120 FPS`, `24 Мбит/с`, `FLAC`
+  * `Низкая задержка` — `H.265`, `120 FPS`, `6 Мбит/с`, принудительный USB + `adb forward`
+* **Встроенный или отдельный D3D11-предпросмотр**: вывод видео прямо внутри окна Хаба или в отдельном окне (`Безрамочное`, `Поверх всех окон`, `Растягивать на всё окно`, панель кнопок Android).
+* **Спокойный интерфейс без лишнего шума**: кастомная тёмная верхняя панель, переключение скрытия IP и серийных номеров в один клик, нулевые всплывающие уведомления Windows и запись сбоев только в `MirrlyRuntime/logs/errors.log`.
+* **Встроенная диагностика**: тестовые матрицы видео и звука с пошаговым выводом результата.
+
+---
+
+## 5. Галерея интерфейса
+
+<div align="center">
+
+<img src="docs/assets/release_v5_1_collage.png" alt="Обзор интерфейса Mirrly v5.1.0" width="960" />
+
+<br/><br/>
+
+| Рабочий хаб | Wi-Fi Хаб |
+| :---: | :---: |
+| <img src="screenshots/hub-overview.jpg" alt="Рабочий хаб Mirrly" width="460" /> | <img src="screenshots/wifi-hub.jpg" alt="Wi-Fi Хаб и QR-код" width="460" /> |
+| **Устройства** | **Настройки (Окно и трей)** |
+| <img src="screenshots/devices.jpg" alt="История устройств" width="460" /> | <img src="screenshots/settings.jpg" alt="Настройки окна и трея" width="460" /> |
+| **Диагностика** | **Установщик и виджет трея (ЛКМ / ПКМ)** |
+| <img src="screenshots/diagnostics.jpg" alt="Диагностика видео и звука" width="460" /> | <img src="screenshots/setup.jpg" alt="Установщик Mirrly.Setup" width="230" /> &nbsp; <img src="screenshots/tray-lmb.png" alt="Виджет трея ЛКМ" width="120" /> &nbsp; <img src="screenshots/tray-rmb.png" alt="Меню трея ПКМ" width="95" /> |
+
+</div>
+
+---
+
+## 6. Установка и быстрый старт
+
+На странице [Releases](https://github.com/joycecurcirt539-dot/Mirrly/releases/latest) доступны две готовые сборки:
+
+1. **`Mirrly-Setup-win-x64.exe`** (рекомендуется для большинства пользователей) — графический установщик `.NET Framework 4.7.2`:
+   * проверяет версию Windows, наличие `Visual C++ 2015-2022 x64` (при отсутствии умеет скачать и установить официально с `aka.ms/vs/17/release/vc_redist.x64.exe`) и свободное место;
+   * устанавливает `Mirrly` в `C:\Program Files\Mirrly` или выбранную папку, создаёт ярлыки на рабочем столе и в меню «Пуск», при желании настраивает автозапуск и удаляется через стандартные настройки Windows или `Mirrly-Uninstall.exe`.
+2. **`Mirrly-Portable-win-x64.zip`** — портативная сборка без установки в систему:
+   * распакуйте архив в каталог с правом записи (например, `C:\Apps\Mirrly`) и запустите `Mirrly.exe`.
+
+---
+
+## 7. Горячие клавиши и системный трей
+
+### Настраиваемые горячие клавиши (`Настройки -> Ввод`)
+
+Каждое сочетание можно переопределить кликом по кнопке записи или отключить одной кнопкой:
+
+| Действие | Сочетание по умолчанию | Область действия |
+| :--- | :--- | :--- |
+| Показать / свернуть Mirrly | `Ctrl+Alt+M` | Глобально |
+| Запустить / остановить трансляцию | `Ctrl+Alt+S` | Глобально |
+| Снимок экрана устройства | `Ctrl+Alt+P` | Глобально |
+| Погасить / включить экран телефона | `Ctrl+Alt+O` | Глобально |
+| Полный экран отдельного окна | `F11` | Окно трансляции |
+| Закрепить окно поверх всех | `Ctrl+Alt+T` | Окно трансляции |
+
+### Системный трей и монохромные иконки (`Настройки -> Окно`)
+
+* **ЛКМ по иконке трея** открывает компактный акриловый виджет управления устройством и профилем; **ПКМ** — быстрое контекстное меню переходов.
+* Параметр `tray.icon_style` («Иконка в трее») поддерживает четыре режима с мгновенным применением без перезапуска:
+  * `Цветная` (`color`) — стандартная цветная иконка маскота;
+  * `Монохромная (авто по теме)` (`mono-auto`) — автоматически переключает белую (`TrayIconMonoLight.ico`) и тёмную (`TrayIconMonoDark.ico`) иконки при смене темы панели задач Windows (`SystemUsesLightTheme`);
+  * `Монохромная белая` (`mono-light`) / `Монохромная тёмная` (`mono-dark`).
+
+---
+
+## 8. Структура проекта и сборка из исходников
 
 ```text
 _dev/
   _app/
-  _bin/
-  _support/
-  docs/
-  screenshots/
-
-_release/
-  Mirrly-Portable/
-    Mirrly.exe
+    Mirrly/            # WinUI 3 (.NET 10) интерфейс, сервисы и ассеты
+    Mirrly.Tests/      # 99 модульных тестов xUnit
+  _bin/scrcpy/         # adb.exe, DLL ADB и scrcpy-server v5.1 (подтягиваются bootstrap-скриптом)
+  _installer/
+    Mirrly.Setup/      # Фирменный WPF-установщик и деинсталлятор (net472)
+  _native/
+    Mirrly.Native/     # Нативный C-движок (scrcpy 5.1 headless, SDL3, D3D11, WASAPI)
+  _support/config/     # Дефолтные mirrly-settings.ini и scrcpy-settings.ini
+  scripts/             # test-all.ps1, preflight-release.ps1, build-portable-release.ps1, build-installer-release.ps1, verify-release.ps1
+  third_party/scrcpy/  # Исходники Genymobile/scrcpy v5.1
+docs/                  # Публичная витрина (GitHub Pages), скриншоты и social_preview.png
+screenshots/           # Актуальные скриншоты для README
 ```
 
-`Mirrly.exe` — это основной пользовательский запуск. Вся логика подключения, подготовки `adb`/`scrcpy` runtime и запуска трансляции живет в самом приложении, без внешних `bat`- или `ps1`-лаунчеров.
+Для локальной сборки требуются `.NET 10 SDK` и MSYS2 `mingw64` (`gcc`, `cmake`, `make`, `pkgconf`, `sdl3`, `ffmpeg`):
 
-Рядом с `Mirrly.exe` находится папка `MirrlyRuntime`. Внутри нее лежат:
+```powershell
+# Полная проверка скриптов, приложения, 99 тестов и нативного движка
+pwsh -NoProfile -ExecutionPolicy Bypass -File _dev/scripts/test-all.ps1 -Configuration Release
 
-- `_bin/scrcpy` — встроенный `adb.exe`, DLL ADB и `scrcpy-server`
-- `_native/scrcpy-engine` — `Mirrly.Native.dll` и native-зависимости движка
-- `_support/config` — настройки `scrcpy-settings.ini`
-- `_support/wifi-debug/state` — служебное состояние Wi‑Fi
-- `_support/captures` — скриншоты и прочие локальные артефакты
-- `logs` — лог ошибок приложения
-
-## Быстрый старт: подключение по USB
-
-Это самый простой и стабильный вариант подключения.
-
-1. На телефоне открой `Настройки`.
-2. Включи `Параметры разработчика`.
-3. Включи `USB debugging`.
-4. Подключи телефон к ПК по кабелю.
-5. Подтверди RSA-запрос на экране телефона.
-6. Запусти `Mirrly.exe`.
-7. Открой вкладку `USB Хаб`.
-8. При необходимости нажми обновление списка.
-9. Выбери устройство.
-10. Нажми запуск трансляции.
-
-Если подключено несколько устройств, обязательно выбери нужное перед стартом сессии.
-
-## Быстрый старт: подключение по Wi‑Fi через QR
-
-Этот вариант удобен, если не хочется использовать кабель.
-
-1. Убедись, что телефон и ПК находятся в одной локальной сети.
-2. На телефоне включи `Параметры разработчика`.
-3. Открой `Wireless debugging`.
-4. Выбери режим связывания по QR-коду.
-5. Запусти `Mirrly.exe`.
-6. Открой вкладку `Wi‑Fi Хаб`.
-7. Сканируй QR-код, который показывает Mirrly.
-8. Дождись связывания устройства и подключения `adb`.
-9. После появления устройства запусти Wi‑Fi-сессию.
-
-Если телефон не успел считать код, просто обнови QR и повтори сканирование.
-
-## Быстрый старт: подключение по Wi‑Fi через код
-
-Если QR-вариант неудобен, можно связать устройство вручную.
-
-1. Телефон и ПК должны быть в одной сети.
-2. На телефоне открой `Wireless debugging`.
-3. Выбери связывание по коду.
-4. В приложении укажи `IP:port` для pairing.
-5. Введи pairing code с телефона.
-6. Нажми кнопку связывания.
-7. Подожди, пока Mirrly выполнит pairing и подключит основной Wi‑Fi debug endpoint.
-8. После появления устройства запусти профиль.
-
-## Основные вкладки приложения
-
-### USB Хаб
-
-Основной экран для проводных устройств.
-
-- Показывает список устройств по USB.
-- Позволяет запустить обычную трансляцию.
-- Позволяет запустить low-latency профиль.
-- Позволяет запустить скрытый/фоновый профиль.
-- Позволяет быстро открыть рабочую папку и конфиг.
-
-### Wi‑Fi Хаб
-
-Экран для беспроводочной отладки.
-
-- Показывает QR-код для pairing.
-- Автоматически обновляет и анимирует QR-код.
-- Ищет `mDNS` pairing/connect-сервисы.
-- Позволяет подключаться к найденным устройствам.
-- Поддерживает ручной ввод `IP:port` и pairing code.
-- Позволяет отключать одно или все Wi‑Fi-устройства.
-
-### Настройки
-
-Экран настроек работает с `scrcpy-settings.ini`.
-
-Доступны профили:
-
-- `global`
-- `standard`
-- `hidden`
-- `low-latency`
-- `wifi`
-
-Через интерфейс можно настроить:
-
-- видео и экран
-- аудио
-- ввод и клавиатуру
-- поведение окна
-- дополнительные параметры запуска
-
-### Логи
-
-Эта вкладка показывает только реальные ошибки приложения.
-
-Телеметрия и лишний спам не пишутся. Это сделано специально, чтобы при проблеме можно было быстро увидеть действительно важную ошибку.
-
-Типичные источники ошибок:
-
-- необработанные WinUI-исключения
-- `AppDomain` unhandled exceptions
-- `TaskScheduler` unobserved task exceptions
-- ошибки Wi‑Fi pairing
-- ошибки запуска `adb`, `scrcpy-server` и native runtime
-
-## Где лежат настройки
-
-В portable-версии рабочий конфиг находится здесь:
-
-```text
-MirrlyRuntime/_support/config/mirrly-settings.ini
+# Локальная сборка Portable ZIP и Setup EXE с генерацией SHA256SUMS.txt
+pwsh -NoProfile -ExecutionPolicy Bypass -File _dev/scripts/build-portable-release.ps1 -Configuration Release
+pwsh -NoProfile -ExecutionPolicy Bypass -File _dev/scripts/build-installer-release.ps1 -Configuration Release -SkipNativeRebuild
 ```
 
-Именно этот файл является основным продуктовым конфигом. `scrcpy-settings.ini` остается рядом как compatibility-слой для старых ключей.
+Для сборки только управляемого C#-слоя без пересборки нативного движка передайте `-SkipNative` (в `test-all.ps1`) и `-SkipNativeRebuild` (в скрипты сборки релиза).
 
-## Что важно знать
+---
 
-### Если приложение пишет, что не может найти `MainWindow.xaml`
+## 9. Проверка целостности (SHA-256)
 
-Нужно использовать свежий `Mirrly.exe` из portable-папки релиза. Рядом с ним должна быть папка `MirrlyRuntime` с native runtime.
+Перед использованием релизной сборки можно сверить контрольную сумму скачанного файла с `SHA256SUMS.txt`:
 
-### Если USB-устройство не видно
+```powershell
+Get-FileHash -Algorithm SHA256 .\Mirrly-Setup-win-x64.exe
+Get-FileHash -Algorithm SHA256 .\Mirrly-Portable-win-x64.zip
+```
 
-- Переподключи кабель.
-- Подтверди RSA-разрешение на телефоне.
-- Проверь, включена ли USB-отладка.
-- Попробуй другой порт или кабель.
-- Обнови список устройств в `USB Хаб`.
+Или запустить встроенный скрипт проверки из репозитория:
 
-### Если не работает Wi‑Fi pairing
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File _dev/scripts/verify-release.ps1 -ArchivePath _release/Mirrly-Setup-win-x64.exe -ExecutablePath _release/Mirrly-Setup-win-x64.exe -SkipAttestation
+pwsh -NoProfile -ExecutionPolicy Bypass -File _dev/scripts/verify-release.ps1 -ArchivePath _release/Mirrly-Portable-win-x64.zip -SkipAttestation
+```
 
-- Убедись, что телефон и ПК в одной сети.
-- Временно отключи VPN, если он мешает локальному обнаружению.
-- Держи экран pairing на телефоне открытым во время сканирования.
-- Обнови QR-код и попробуй еще раз.
-- Если QR не помогает, используй pairing code.
+---
 
-### Если устройство отображается дважды
+## 10. Экосистема MirrlyDev
 
-ADB может показывать один и тот же физический телефон через разные сетевые serial, порты и `mDNS`-алиасы. Из-за этого одно и то же устройство может отображаться в списке дважды.
+| Проект | Платформа | Назначение |
+| :--- | :--- | :--- |
+| **[Mirrly TG Proxy](https://github.com/joycecurcirt539-dot/Mirrly-TG-Proxy)** | Android 8.0+ | Локальный шлюз MTProto и SOCKS5 для Telegram без системного VPN, плюс WARP MASQUE и AmneziaWG |
+| **[MirrlyGram](https://github.com/joycecurcirt539-dot/MirrlyGram)** | Android 6.0+ | Клиент Telegram на базе v13.2.2 со встроенным ядром `mirrlyengine`, историей правок и Яндекс Картами |
+| **[Zapret Mirrly GUI](https://github.com/joycecurcirt539-dot/zapret-mirrly-gui)** | Windows 10/11 x64 | WinUI 3 интерфейс для `zapret2` (Flowseal v2.0.0) и прокси-движка `Mirrlyengine V6` |
+| **[mirrlyengine](https://github.com/joycecurcirt539-dot/mirrlyengine)** | Android, Win, Linux, macOS, iOS | Кроссплатформенное прокси-ядро на Rust (`Tokio`, `rustls`, `ring`, `h2`) |
+| **[MirrlyBench](https://github.com/joycecurcirt539-dot/MirrlyBench)** | Android + Win CLI | Изолированный стенд замера скорости, задержек `p50/p95/p99` и нагрузки на батарею |
+| **[Портал MirrlyDev](https://joycecurcirt539-dot.github.io/Mirrly-TG-Proxy-Web/)** | Web | Единая витрина всех проектов, релизов и локальная проверка SHA-256 |
 
-### Если SmartScreen ругается
+---
 
-Для неподписанных portable-приложений Windows это нормальная ситуация. Скачивай архив только из официального репозитория и проверяй, что внутри структура совпадает с этим README.
+## 11. Благодарности и лицензия
 
-## Поддержать автора
-
-- GitHub: [joycecurcirt539-dot](https://github.com/joycecurcirt539-dot)
-- Донат: [daLink](https://dalink.to/cartneyzix)
-
-## Статус проекта
-
-Mirrly — portable Windows-оболочка вокруг `scrcpy` с готовым релизом и русской инструкцией по запуску.
+* Upstream-основа протокола, сервера и декодера: [Genymobile/scrcpy (v5.1)](https://github.com/Genymobile/scrcpy)
+* Разработка, интерфейс, установщик и нативный мост Mirrly: [joycecurcirt539-dot](https://github.com/joycecurcirt539-dot)
+* Проект распространяется под лицензией **GPL-3.0** ([LICENSE](LICENSE)). Уведомления о сторонних компонентах приведены в [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

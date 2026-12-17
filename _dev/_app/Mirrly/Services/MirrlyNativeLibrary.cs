@@ -3,7 +3,17 @@ using Mirrly.Models;
 
 namespace Mirrly.Services;
 
-internal sealed class MirrlyNativeLibrary : IDisposable
+internal interface IMirrlyNativeLibrary
+{
+    string LibraryPath { get; }
+
+    MirrlyNativeResult CreateSession(
+        MirrlyNativeSessionOptions options,
+        MirrlyNativeCallbacks? callbacks,
+        out IMirrlyNativeSessionLease? session);
+}
+
+internal sealed class MirrlyNativeLibrary : IMirrlyNativeLibrary, IDisposable
 {
     private readonly nint _handle;
     private readonly MirrlyGetVersionDelegate _getVersion;
@@ -67,20 +77,56 @@ internal sealed class MirrlyNativeLibrary : IDisposable
         }
     }
 
-    public static bool TryLoad(WorkspaceContext workspace, out MirrlyNativeLibrary? library, out string details)
+    internal delegate bool TryLoadNativeHandleDelegate(string path, out nint handle);
+
+    public static bool TryLoad(WorkspaceContext workspace, out MirrlyNativeLibrary? library, out string details) =>
+        TryLoadCore(
+            GetCandidatePaths(workspace),
+            File.Exists,
+            NativeLibrary.TryLoad,
+            NativeLibrary.Free,
+            NativeLibrary.GetExport,
+            out library,
+            out details);
+
+    internal static bool TryLoadCore(
+        IEnumerable<string> candidatePaths,
+        Func<string, bool> fileExists,
+        TryLoadNativeHandleDelegate tryLoadHandle,
+        Action<nint> freeHandle,
+        Func<nint, string, nint> getExport,
+        out MirrlyNativeLibrary? library,
+        out string details)
     {
-        foreach (var candidatePath in GetCandidatePaths(workspace))
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var failures = new List<string>();
+
+        foreach (var rawCandidatePath in candidatePaths)
         {
-            if (!File.Exists(candidatePath))
+            if (string.IsNullOrWhiteSpace(rawCandidatePath))
             {
                 continue;
             }
 
-            if (!NativeLibrary.TryLoad(candidatePath, out var handle))
+            string candidatePath;
+            try
             {
-                details = $"Найден native backend, но загрузить его не удалось: {candidatePath}";
-                library = null;
-                return false;
+                candidatePath = Path.GetFullPath(rawCandidatePath);
+            }
+            catch
+            {
+                candidatePath = rawCandidatePath;
+            }
+
+            if (!seen.Add(candidatePath) || !fileExists(candidatePath))
+            {
+                continue;
+            }
+
+            if (!tryLoadHandle(candidatePath, out var handle) || handle == IntPtr.Zero)
+            {
+                failures.Add($"Найден native backend, но загрузить его не удалось: {candidatePath}");
+                continue;
             }
 
             try
@@ -88,36 +134,48 @@ internal sealed class MirrlyNativeLibrary : IDisposable
                 var loaded = new MirrlyNativeLibrary(
                     handle,
                     candidatePath,
-                    GetDelegate<MirrlyGetVersionDelegate>(handle, "mirrly_get_version"),
-                    GetDelegate<MirrlySessionCreateDelegate>(handle, "mirrly_session_create"),
-                    GetDelegate<MirrlySessionStartDelegate>(handle, "mirrly_session_start"),
-                    GetDelegate<MirrlySessionStopDelegate>(handle, "mirrly_session_stop"),
-                    GetDelegate<MirrlySessionDestroyDelegate>(handle, "mirrly_session_destroy"),
-                    GetDelegate<MirrlySessionSetSurfaceDelegate>(handle, "mirrly_session_set_surface"),
-                    GetDelegate<MirrlySessionResizeDelegate>(handle, "mirrly_session_resize"),
-                    GetDelegate<MirrlySessionSetDisplayPowerDelegate>(handle, "mirrly_session_set_display_power"),
-                    GetDelegate<MirrlySessionGetStatsDelegate>(handle, "mirrly_session_get_stats"),
-                    GetDelegate<MirrlySessionSendKeyDelegate>(handle, "mirrly_session_send_key"),
-                    GetDelegate<MirrlySessionSendTextDelegate>(handle, "mirrly_session_send_text"),
-                    GetDelegate<MirrlySessionSendPointerDelegate>(handle, "mirrly_session_send_pointer"),
-                    GetDelegate<MirrlySessionSendScrollDelegate>(handle, "mirrly_session_send_scroll"));
+                    GetDelegate<MirrlyGetVersionDelegate>(handle, "mirrly_get_version", getExport),
+                    GetDelegate<MirrlySessionCreateDelegate>(handle, "mirrly_session_create", getExport),
+                    GetDelegate<MirrlySessionStartDelegate>(handle, "mirrly_session_start", getExport),
+                    GetDelegate<MirrlySessionStopDelegate>(handle, "mirrly_session_stop", getExport),
+                    GetDelegate<MirrlySessionDestroyDelegate>(handle, "mirrly_session_destroy", getExport),
+                    GetDelegate<MirrlySessionSetSurfaceDelegate>(handle, "mirrly_session_set_surface", getExport),
+                    GetDelegate<MirrlySessionResizeDelegate>(handle, "mirrly_session_resize", getExport),
+                    GetDelegate<MirrlySessionSetDisplayPowerDelegate>(handle, "mirrly_session_set_display_power", getExport),
+                    GetDelegate<MirrlySessionGetStatsDelegate>(handle, "mirrly_session_get_stats", getExport),
+                    GetDelegate<MirrlySessionSendKeyDelegate>(handle, "mirrly_session_send_key", getExport),
+                    GetDelegate<MirrlySessionSendTextDelegate>(handle, "mirrly_session_send_text", getExport),
+                    GetDelegate<MirrlySessionSendPointerDelegate>(handle, "mirrly_session_send_pointer", getExport),
+                    GetDelegate<MirrlySessionSendScrollDelegate>(handle, "mirrly_session_send_scroll", getExport));
 
-                details = $"Native backend загружен: {candidatePath}";
+                details = failures.Count == 0
+                    ? $"Native backend загружен: {candidatePath}"
+                    : $"Native backend загружен: {candidatePath} (пропущено неисправных кандидатов: {failures.Count})";
                 library = loaded;
                 return true;
             }
             catch (Exception ex)
             {
-                NativeLibrary.Free(handle);
-                details = $"Native backend найден, но ABI не совпал: {ex.Message}";
-                library = null;
-                return false;
+                freeHandle(handle);
+                failures.Add($"Native backend найден, но ABI не совпал ({candidatePath}): {ex.Message}");
             }
         }
 
-        details = "Mirrly.Native.dll пока не найдена. Используется совместимый fallback backend.";
+        details = failures.Count > 0
+            ? string.Join("; ", failures)
+            : "Mirrly.Native.dll не найдена в каталогах runtime.";
         library = null;
         return false;
+    }
+
+    MirrlyNativeResult IMirrlyNativeLibrary.CreateSession(
+        MirrlyNativeSessionOptions options,
+        MirrlyNativeCallbacks? callbacks,
+        out IMirrlyNativeSessionLease? session)
+    {
+        var result = CreateSession(options, callbacks, out MirrlyNativeSessionLease? concreteLease);
+        session = concreteLease;
+        return result;
     }
 
     public MirrlyNativeResult CreateSession(
@@ -341,15 +399,25 @@ internal sealed class MirrlyNativeLibrary : IDisposable
 
     private static IEnumerable<string> GetCandidatePaths(WorkspaceContext workspace)
     {
-        if (!ShouldPreferScaffold())
-        {
-            yield return Path.Combine(workspace.NativeRoot, "scrcpy-engine", "Mirrly.Native.dll");
-            foreach (var developerNativeRoot in GetDeveloperNativeRoots())
-            {
-                yield return Path.Combine(developerNativeRoot, "scrcpy-engine", "Mirrly.Native.dll");
-            }
-        }
+        var scrcpyEnginePaths = GetScrcpyEngineCandidatePaths(workspace);
+        var scaffoldAndFallbackPaths = GetScaffoldAndFallbackCandidatePaths(workspace);
 
+        return ShouldPreferScaffold()
+            ? scaffoldAndFallbackPaths.Concat(scrcpyEnginePaths)
+            : scrcpyEnginePaths.Concat(scaffoldAndFallbackPaths);
+    }
+
+    private static IEnumerable<string> GetScrcpyEngineCandidatePaths(WorkspaceContext workspace)
+    {
+        yield return Path.Combine(workspace.NativeRoot, "scrcpy-engine", "Mirrly.Native.dll");
+        foreach (var developerNativeRoot in GetDeveloperNativeRoots())
+        {
+            yield return Path.Combine(developerNativeRoot, "scrcpy-engine", "Mirrly.Native.dll");
+        }
+    }
+
+    private static IEnumerable<string> GetScaffoldAndFallbackCandidatePaths(WorkspaceContext workspace)
+    {
         yield return Path.Combine(AppContext.BaseDirectory, "Mirrly.Native.dll");
         yield return workspace.MirrlyNativeLibraryPath;
         foreach (var developerNativeRoot in GetDeveloperNativeRoots())
@@ -384,17 +452,25 @@ internal sealed class MirrlyNativeLibrary : IDisposable
 
     private static bool ShouldPreferScaffold()
     {
-        var flavor = Environment.GetEnvironmentVariable("MIRRLY_NATIVE_ENGINE_FLAVOR");
+        var flavor = Environment.GetEnvironmentVariable("MIRRLY_NATIVE_ENGINE_FLAVOR")?.Trim();
         return string.Equals(
             flavor,
             "scaffold",
             StringComparison.OrdinalIgnoreCase);
     }
 
-    private static TDelegate GetDelegate<TDelegate>(nint handle, string exportName)
+    private static TDelegate GetDelegate<TDelegate>(
+        nint handle,
+        string exportName,
+        Func<nint, string, nint> getExport)
         where TDelegate : Delegate
     {
-        var export = NativeLibrary.GetExport(handle, exportName);
+        var export = getExport(handle, exportName);
+        if (export == IntPtr.Zero)
+        {
+            throw new EntryPointNotFoundException($"Unable to find an entry point named '{exportName}'.");
+        }
+
         return Marshal.GetDelegateForFunctionPointer<TDelegate>(export);
     }
 

@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dotnet-build-and-test:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Validate PowerShell scripts
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $scripts = @()
+          $scripts += Get-ChildItem -LiteralPath "_dev/scripts" -Filter "*.ps1" -File
+          $scripts += Get-ChildItem -LiteralPath "_dev/_native/Mirrly.Native" -Filter "*.ps1" -File
+          foreach ($s in $scripts) {
+            $tokens = $null; $errs = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($s.FullName, [ref]$tokens, [ref]$errs)
+            if ($errs.Count -gt 0) {
+              throw "Parse error in $($s.FullName)"
+            }
+          }
+
+      - name: Build Mirrly (Release x64)
+        shell: pwsh
+        run: dotnet build _dev/_app/Mirrly/Mirrly.csproj -c Release -p:Platform=x64
+
+      - name: Run Mirrly.Tests (Release x64)
+        shell: pwsh
+        run: dotnet test _dev/_app/Mirrly.Tests/Mirrly.Tests.csproj -c Release -p:Platform=x64 --logger "trx;LogFileName=mirrly-tests.trx"
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mirrly-test-results
+          path: "**/mirrly-tests.trx"
+
+  native-build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup MSYS2 MinGW64
+        id: msys2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: false
+          install: >-
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-cmake
+            mingw-w64-x86_64-make
+            mingw-w64-x86_64-pkgconf
+            mingw-w64-x86_64-sdl3
+            mingw-w64-x86_64-ffmpeg
+
+      - name: Build Mirrly.Native (ScrcpyEngine Release)
+        run: |
+          & _dev/_native/Mirrly.Native/build-native.ps1 `
+            -Flavor ScrcpyEngine `
+            -Configuration Release `
+            -Msys2Root "${{ steps.msys2.outputs.msys2-location }}"
+
+      - name: Verify stripped Release binary and C ABI exports
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          DLL="_dev/_native/scrcpy-engine/Mirrly.Native.dll"
+          test -f "$DLL"
+          DBG=$(objdump -h "$DLL" | grep -c '\.debug_' || true)
+          echo "Debug section count: $DBG"
+          test "$DBG" -eq 0
+          EXPORTS=$(objdump -p "$DLL" | grep -Ec 'mirrly_[a-z_]+')
+          echo "Exported mirrly_* symbol count: $EXPORTS"
+          test "$EXPORTS" -eq 13

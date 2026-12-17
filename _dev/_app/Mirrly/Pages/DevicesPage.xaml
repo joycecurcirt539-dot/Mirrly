@@ -12,21 +12,22 @@
     </Page.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Padding="{StaticResource PagePadding}" Spacing="20">
-            <Grid ColumnSpacing="12">
+        <StackPanel Padding="{StaticResource PagePadding}" Spacing="14">
+
+            <!-- Compact Header -->
+            <Grid ColumnSpacing="10">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <StackPanel Spacing="4">
-                    <TextBlock Text="Устройства" Style="{StaticResource MirrlyTextLargeStyle}" />
+                <StackPanel Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Text="Устройства" Style="{StaticResource PremiumPageTitleStyle}" />
                     <TextBlock
                         x:Name="InventoryStatusText"
-                        Text="Собираю ADB, mDNS и историю подключений..."
-                        Style="{StaticResource MirrlyTextSmallStyle}"
-                        TextWrapping="Wrap" />
+                        Text="Сканирование ADB, mDNS и сохранённых подключений..."
+                        Style="{StaticResource PremiumSubtitleStyle}" />
                 </StackPanel>
 
                 <Button
@@ -34,10 +35,10 @@
                     Grid.Column="1"
                     Click="DeepProbeButton_Click"
                     Style="{StaticResource PremiumAccentButtonStyle}"
-                    Padding="12,8">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon Glyph="&#xE946;" FontSize="13" />
-                        <TextBlock Text="Глубокий поиск" />
+                    Padding="12,7">
+                    <StackPanel Orientation="Horizontal" Spacing="7">
+                        <FontIcon x:Name="DeepProbeIcon" Glyph="&#xE946;" FontSize="12" />
+                        <TextBlock Text="Глубокий поиск" FontSize="12.5" FontWeight="SemiBold" />
                     </StackPanel>
                 </Button>
 
@@ -45,178 +46,162 @@
                     x:Name="ClearInventoryButton"
                     Grid.Column="2"
                     Click="ClearInventoryButton_Click"
-                    Padding="12,8">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon Glyph="&#xE74D;" FontSize="13" />
-                        <TextBlock Text="Очистить список" />
+                    Style="{StaticResource MirrlyDangerButtonStyle}"
+                    Padding="12,7">
+                    <StackPanel Orientation="Horizontal" Spacing="7">
+                        <FontIcon x:Name="ClearInventoryIcon" Glyph="&#xE74D;" FontSize="12" />
+                        <TextBlock Text="Очистить" FontSize="12.5" />
                     </StackPanel>
                 </Button>
             </Grid>
 
-            <Border Style="{StaticResource GlassCardStyle}" Background="Transparent">
-                <StackPanel Spacing="14">
-                    <TextBlock
-                        Text="История устройств"
-                        Style="{StaticResource MirrlyTextLargeStyle}" />
-                    <TextBlock
-                        Text="Здесь собраны текущие ADB-устройства, найденные Wi-Fi endpoint-ы и последние проверки. Данные показаны полностью: эта вкладка нужна для разбора подключений и быстрого запуска Баланса."
-                        Style="{StaticResource MirrlyTextSmallStyle}"
-                        TextWrapping="Wrap" />
+            <!-- Flat Single-Container Device History -->
+            <Border Style="{StaticResource MirrlyCompactCardStyle}">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="ИСТОРИЯ ПОДКЛЮЧЕНИЙ" Style="{StaticResource MirrlySectionLabelStyle}" />
+
+                    <Border
+                        x:Name="DevicesEmptyState"
+                        Padding="18,28"
+                        CornerRadius="10"
+                        BorderThickness="1"
+                        BorderBrush="{StaticResource MirrlyHairlineBrush}"
+                        Background="#0F141C"
+                        Visibility="Visible">
+                        <StackPanel Spacing="6" HorizontalAlignment="Center">
+                            <FontIcon Glyph="&#xE8EA;" FontSize="22" Foreground="{StaticResource MirrlyTextMutedBrush}" HorizontalAlignment="Center" />
+                            <TextBlock
+                                Text="Сохранённых устройств пока нет"
+                                Style="{StaticResource MirrlyTextMediumStyle}"
+                                FontWeight="SemiBold"
+                                HorizontalAlignment="Center" />
+                            <TextBlock
+                                Text="Подключите телефон по USB или свяжите его через «Wi‑Fi Хаб»."
+                                Style="{StaticResource MirrlyTextSmallStyle}"
+                                HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
 
                     <ListView
                         x:Name="DevicesListView"
-                        MinHeight="280"
+                        MinHeight="0"
+                        Visibility="Collapsed"
                         SelectionMode="None"
                         Style="{StaticResource PremiumListViewStyle}">
+                        <ListView.ItemContainerStyle>
+                            <Style TargetType="ListViewItem">
+                                <Setter Property="Margin" Value="0,0,0,8" />
+                                <Setter Property="Padding" Value="0" />
+                                <Setter Property="MinHeight" Value="0" />
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            </Style>
+                        </ListView.ItemContainerStyle>
                         <ListView.ItemTemplate>
                             <DataTemplate>
                                 <Border
-                                    Margin="0,5"
-                                    Padding="14"
-                                    CornerRadius="8"
+                                    Padding="14,12"
+                                    CornerRadius="10"
                                     BorderThickness="1"
-                                    BorderBrush="{ThemeResource SystemControlBackgroundBaseLowBrush}"
-                                    Background="Transparent">
-                                    <Grid ColumnSpacing="14">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
+                                    BorderBrush="{StaticResource MirrlyHairlineBrush}"
+                                    Background="{StaticResource MirrlyElevatedBgBrush}">
+                                    <StackPanel Spacing="10">
+                                        <!-- Top Row -->
+                                        <Grid ColumnSpacing="10">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
 
-                                        <Border
-                                            Width="42"
-                                            Height="42"
-                                            CornerRadius="8"
-                                            BorderThickness="1"
-                                            BorderBrush="{ThemeResource SystemControlBackgroundBaseLowBrush}"
-                                            Background="Transparent">
-                                            <FontIcon
-                                                Glyph="&#xE8EA;"
-                                                FontSize="20"
-                                                HorizontalAlignment="Center"
-                                                VerticalAlignment="Center" />
-                                        </Border>
+                                            <Border
+                                                Width="32"
+                                                Height="32"
+                                                CornerRadius="8"
+                                                BorderThickness="1"
+                                                BorderBrush="{StaticResource MirrlyAccentBorderBrush}"
+                                                Background="{StaticResource MirrlyAccentTintBrush}">
+                                                <FontIcon
+                                                    Glyph="&#xE8EA;"
+                                                    FontSize="15"
+                                                    Foreground="{StaticResource MirrlyAccentBrush}"
+                                                    HorizontalAlignment="Center"
+                                                    VerticalAlignment="Center" />
+                                            </Border>
 
-                                        <StackPanel Grid.Column="1" Spacing="12">
-                                            <Grid ColumnSpacing="10">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                </Grid.ColumnDefinitions>
-
-                                                <TextBlock
-                                                    Text="{Binding Title}"
-                                                    Style="{StaticResource MirrlyTextMediumStyle}"
-                                                    FontWeight="SemiBold"
-                                                    TextWrapping="WrapWholeWords" />
-                                                <Border
-                                                    Grid.Column="1"
-                                                    Padding="8,2"
-                                                    CornerRadius="8"
-                                                    BorderThickness="1"
-                                                    BorderBrush="{ThemeResource SystemControlBackgroundBaseLowBrush}"
-                                                    Background="Transparent">
-                                                    <TextBlock
-                                                        Text="{Binding StatusLabel}"
-                                                        Style="{StaticResource MirrlyTextSmallStyle}"
-                                                        FontWeight="SemiBold" />
-                                                </Border>
-                                            </Grid>
-
-                                            <TextBlock
-                                                Text="{Binding Subtitle}"
-                                                Style="{StaticResource MirrlyTextSmallStyle}"
-                                                TextWrapping="WrapWholeWords" />
-
-                                            <Grid ColumnSpacing="10" RowSpacing="10">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="*" />
-                                                </Grid.ColumnDefinitions>
-
-                                                <Border Padding="12" CornerRadius="8" BorderThickness="1" BorderBrush="{ThemeResource SystemControlBackgroundBaseLowBrush}" Background="Transparent">
-                                                    <StackPanel Spacing="8">
-                                                        <TextBlock Text="Подключение" Style="{StaticResource MirrlyTextSmallStyle}" FontWeight="SemiBold" />
-                                                        <Grid RowSpacing="4" ColumnSpacing="8">
-                                                            <Grid.ColumnDefinitions>
-                                                                <ColumnDefinition Width="88" />
-                                                                <ColumnDefinition Width="*" />
-                                                            </Grid.ColumnDefinitions>
-                                                            <Grid.RowDefinitions>
-                                                                <RowDefinition Height="Auto" />
-                                                                <RowDefinition Height="Auto" />
-                                                                <RowDefinition Height="Auto" />
-                                                            </Grid.RowDefinitions>
-
-                                                            <TextBlock Grid.Row="0" Text="тип" Style="{StaticResource MirrlyTextSmallStyle}" Opacity="0.72" />
-                                                            <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding ConnectionDisplay}" Style="{StaticResource MirrlyTextSmallStyle}" TextWrapping="Wrap" />
-                                                            <TextBlock Grid.Row="1" Text="endpoint" Style="{StaticResource MirrlyTextSmallStyle}" Opacity="0.72" />
-                                                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding EndpointDisplay}" Style="{StaticResource MirrlyTextSmallStyle}" TextWrapping="Wrap" />
-                                                            <TextBlock Grid.Row="2" Text="serial" Style="{StaticResource MirrlyTextSmallStyle}" Opacity="0.72" />
-                                                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding SerialDisplay}" Style="{StaticResource MirrlyTextSmallStyle}" TextWrapping="Wrap" />
-                                                        </Grid>
-                                                    </StackPanel>
-                                                </Border>
-
-                                                <Border Grid.Column="1" Padding="12" CornerRadius="8" BorderThickness="1" BorderBrush="{ThemeResource SystemControlBackgroundBaseLowBrush}" Background="Transparent">
-                                                    <StackPanel Spacing="8">
-                                                        <TextBlock Text="История" Style="{StaticResource MirrlyTextSmallStyle}" FontWeight="SemiBold" />
-                                                        <Grid RowSpacing="4" ColumnSpacing="8">
-                                                            <Grid.ColumnDefinitions>
-                                                                <ColumnDefinition Width="88" />
-                                                                <ColumnDefinition Width="*" />
-                                                            </Grid.ColumnDefinitions>
-                                                            <Grid.RowDefinitions>
-                                                                <RowDefinition Height="Auto" />
-                                                                <RowDefinition Height="Auto" />
-                                                                <RowDefinition Height="Auto" />
-                                                            </Grid.RowDefinitions>
-
-                                                            <TextBlock Grid.Row="0" Text="первый раз" Style="{StaticResource MirrlyTextSmallStyle}" Opacity="0.72" />
-                                                            <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding FirstSeenText}" Style="{StaticResource MirrlyTextSmallStyle}" TextWrapping="Wrap" />
-                                                            <TextBlock Grid.Row="1" Text="последний" Style="{StaticResource MirrlyTextSmallStyle}" Opacity="0.72" />
-                                                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding LastSeenText}" Style="{StaticResource MirrlyTextSmallStyle}" TextWrapping="Wrap" />
-                                                            <TextBlock Grid.Row="2" Text="источник" Style="{StaticResource MirrlyTextSmallStyle}" Opacity="0.72" />
-                                                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding SourceDisplay}" Style="{StaticResource MirrlyTextSmallStyle}" TextWrapping="Wrap" />
-                                                        </Grid>
-                                                    </StackPanel>
-                                                </Border>
-
-                                                <Border Grid.Column="2" Padding="12" CornerRadius="8" BorderThickness="1" BorderBrush="{ThemeResource SystemControlBackgroundBaseLowBrush}" Background="Transparent">
-                                                    <StackPanel Spacing="8">
-                                                        <TextBlock Text="Последняя проверка" Style="{StaticResource MirrlyTextSmallStyle}" FontWeight="SemiBold" />
-                                                        <TextBlock Text="{Binding LastResultDisplay}" Style="{StaticResource MirrlyTextSmallStyle}" TextWrapping="Wrap" />
-                                                        <TextBlock Text="{Binding LastAttemptText}" Style="{StaticResource MirrlyTextSmallStyle}" Opacity="0.72" TextWrapping="Wrap" />
-                                                    </StackPanel>
-                                                </Border>
-                                            </Grid>
-                                        </StackPanel>
-
-                                        <StackPanel Grid.Column="2" Spacing="8" VerticalAlignment="Top">
-                                            <Button
-                                                Click="LaunchButton_Click"
-                                                Tag="{Binding}"
-                                                Padding="12,6"
-                                                Visibility="{Binding CanLaunch, Converter={StaticResource BoolToVisibilityConverter}}">
+                                            <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
                                                 <StackPanel Orientation="Horizontal" Spacing="8">
-                                                    <FontIcon Glyph="&#xE768;" FontSize="12" />
-                                                    <TextBlock Text="Запустить Баланс" />
+                                                    <TextBlock Text="{Binding Title}" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
+                                                    <Border
+                                                        Padding="7,1"
+                                                        CornerRadius="6"
+                                                        BorderThickness="1"
+                                                        BorderBrush="#2E3B50"
+                                                        Background="#141B26"
+                                                        VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding StatusLabel}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource MirrlyAccentBrush}" />
+                                                    </Border>
                                                 </StackPanel>
-                                            </Button>
+                                                <TextBlock Text="{Binding SubtitlePrivacyAware}" Style="{StaticResource MirrlyTextSmallStyle}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+
                                             <Button
+                                                Grid.Column="2"
                                                 Click="ConnectButton_Click"
                                                 Tag="{Binding}"
-                                                Padding="12,6"
+                                                Padding="11,5"
                                                 Visibility="{Binding CanConnect, Converter={StaticResource BoolToVisibilityConverter}}">
-                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <StackPanel Orientation="Horizontal" Spacing="6">
                                                     <FontIcon Glyph="&#xE701;" FontSize="12" />
-                                                    <TextBlock Text="Подключить" />
+                                                    <TextBlock Text="Подключить" FontSize="12" />
                                                 </StackPanel>
                                             </Button>
-                                        </StackPanel>
-                                    </Grid>
+
+                                            <Button
+                                                Grid.Column="3"
+                                                Click="LaunchButton_Click"
+                                                Tag="{Binding}"
+                                                Style="{StaticResource PremiumAccentButtonStyle}"
+                                                Padding="12,5"
+                                                Visibility="{Binding CanLaunch, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                                    <FontIcon Glyph="&#xE768;" FontSize="12" />
+                                                    <TextBlock Text="Запустить" FontSize="12" FontWeight="SemiBold" />
+                                                </StackPanel>
+                                            </Button>
+                                        </Grid>
+
+                                        <Border Style="{StaticResource MirrlyHairlineStyle}" />
+
+                                        <!-- Compact 3-Column Metadata Strip (No Nested Cards) -->
+                                        <Grid ColumnSpacing="14">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <StackPanel Spacing="2">
+                                                <TextBlock Text="ТРАНСПОРТ И АДРЕС" Style="{StaticResource MirrlySectionLabelStyle}" />
+                                                <TextBlock Text="{Binding ConnectionDisplay}" FontSize="12" Foreground="{StaticResource MirrlyTextPrimaryBrush}" />
+                                                <TextBlock Text="{Binding EndpointPrivacyAware}" FontSize="11.5" FontFamily="Cascadia Mono" Foreground="{StaticResource MirrlyTextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding SerialPrivacyAware}" FontSize="11.5" FontFamily="Cascadia Mono" Foreground="{StaticResource MirrlyTextMutedBrush}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+
+                                            <StackPanel Grid.Column="1" Spacing="2">
+                                                <TextBlock Text="АКТИВНОСТЬ" Style="{StaticResource MirrlySectionLabelStyle}" />
+                                                <TextBlock Text="{Binding SourceDisplay}" FontSize="12" Foreground="{StaticResource MirrlyTextPrimaryBrush}" />
+                                                <TextBlock Text="{Binding FirstSeenText}" FontSize="11.5" Foreground="{StaticResource MirrlyTextSecondaryBrush}" />
+                                                <TextBlock Text="{Binding LastSeenText}" FontSize="11.5" Foreground="{StaticResource MirrlyTextMutedBrush}" />
+                                            </StackPanel>
+
+                                            <StackPanel Grid.Column="2" Spacing="2">
+                                                <TextBlock Text="ПРОВЕРКА" Style="{StaticResource MirrlySectionLabelStyle}" />
+                                                <TextBlock Text="{Binding LastResultPrivacyAware}" FontSize="12" Foreground="{StaticResource MirrlyTextPrimaryBrush}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding LastAttemptText}" FontSize="11.5" Foreground="{StaticResource MirrlyTextMutedBrush}" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
                                 </Border>
                             </DataTemplate>
                         </ListView.ItemTemplate>

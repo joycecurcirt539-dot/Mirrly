@@ -23,6 +23,12 @@ public sealed class LegacyScrcpyTransportManager : ITransportManager
         CancellationToken cancellationToken = default) =>
         _workspaceService.AdbConnectDetailedAsync(endpoint, cancellationToken);
 
+    public Task<AdbConnectionOutcome> ConnectUsbAsync(
+        string? serial = null,
+        bool allowServerRestart = true,
+        CancellationToken cancellationToken = default) =>
+        _workspaceService.ConnectUsbAsync(serial, allowServerRestart, cancellationToken);
+
     public Task<AdbConnectionOutcome> ConnectAfterPairingAsync(
         string pairingEndpoint,
         int timeoutSeconds = 35,

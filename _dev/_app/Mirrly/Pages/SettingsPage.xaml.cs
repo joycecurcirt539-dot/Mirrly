@@ -1,16 +1,25 @@
+using Microsoft.UI;
+using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Mirrly.Models;
 using Mirrly.Services;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using Mirrly.Models;
+using Windows.System;
+using Windows.UI;
+using Windows.UI.Core;
 
 namespace Mirrly.Pages;
 
 public sealed partial class SettingsPage : Page
 {
+    private static readonly string[] CategoryTags = ["profiles", "video", "audio", "input", "window", "advanced"];
+
     private static readonly IReadOnlySet<string> SharedSettingKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         "audio.output_device",
@@ -23,6 +32,14 @@ public sealed partial class SettingsPage : Page
         "preview.detached.stretch",
         "window.title",
         "window.shortcut_mod",
+        MirrlyHotKeyConfig.KeyEnabled,
+        MirrlyHotKeyConfig.KeyToggleWindow,
+        MirrlyHotKeyConfig.KeyToggleStream,
+        MirrlyHotKeyConfig.KeyScreenshot,
+        MirrlyHotKeyConfig.KeyTogglePhoneScreen,
+        MirrlyHotKeyConfig.KeyDetachedFullscreen,
+        MirrlyHotKeyConfig.KeyDetachedAlwaysOnTop,
+        MirrlyTrayIconConfig.KeyIconStyle,
         "window.width",
         "window.height",
         "device.screen_off_timeout",
@@ -34,143 +51,38 @@ public sealed partial class SettingsPage : Page
         "transport.prefer_connected_device",
     };
 
-    private const string TestProfilesSummary = """
-Баланс
-- h264
-- 10 Мбит/с
-- 60 FPS
-- opus 128 Кбит/с
-- аудио буферы 45 / 45 мс
-
-Максимальное качество
-- h265
-- 24 Мбит/с
-- 120 FPS
-- flac
-- выходной аудио-буфер 50 мс
-
-Низкая задержка
-- h265
-- 6 Мбит/с
-- 120 FPS
-- flac
-- аудио буферы 30 / 20 мс
-- USB по умолчанию + adb forward
-""";
-
-    private const string TestResultsSummary = """
-Аудио hardening baseline
-- До hardening: за 60s Wi-Fi было 175788 dropped audio frames и 560 underruns.
-- После smooth buffering fix: 60s Wi-Fi при 45 мс дало 384 dropped audio frames, 1 underrun, 8 sync corrections, avg 74 ms, max 81 ms.
-
-Long-run soak
-- Wi-Fi 180s: audioFramesDropped=0, audioUnderruns=5, audioSyncCorrections=0, avgAudioLatencyMs=73, maxAudioLatencyMs=80.
-- USB 180s: audioFramesDropped=0, audioUnderruns=39, audioSyncCorrections=0, avgAudioLatencyMs=73, maxAudioLatencyMs=80.
-
-Wi-Fi codec sweep 2026-04-21
-- Баланс + h264 + opus: videoFrames=7081, audioFramesDropped=0, audioUnderruns=11, audioSyncCorrections=0, avgAudioLatencyMs=73, maxAudioLatencyMs=80.
-- Баланс + h265 + opus: videoFrames=7275, audioFramesDropped=432, audioUnderruns=2, audioSyncCorrections=9, avgAudioLatencyMs=73, maxAudioLatencyMs=80.
-- Баланс + h264 + aac: videoFrames=7237, audioFramesDropped=576, audioUnderruns=0, audioSyncCorrections=12, avgAudioLatencyMs=80, maxAudioLatencyMs=87.
-- Баланс + h264 + flac: videoFrames=7232, audioFramesDropped=528, audioUnderruns=0, audioSyncCorrections=11, avgAudioLatencyMs=71, maxAudioLatencyMs=80.
-- Баланс + h264 + raw: videoFrames=7227, audioFramesDropped=480, audioUnderruns=0, audioSyncCorrections=10, avgAudioLatencyMs=72, maxAudioLatencyMs=80.
-- Максимальное качество + h264 + opus: videoFrames=6956, audioFramesDropped=528, audioUnderruns=0, audioSyncCorrections=11, avgAudioLatencyMs=81, maxAudioLatencyMs=88.
-- Максимальное качество + h265 + opus: videoFrames=7207, audioFramesDropped=432, audioUnderruns=1, audioSyncCorrections=9, avgAudioLatencyMs=83, maxAudioLatencyMs=90.
-- Максимальное качество + h264 + flac: videoFrames=7224, audioFramesDropped=528, audioUnderruns=0, audioSyncCorrections=11, avgAudioLatencyMs=81, maxAudioLatencyMs=88.
-- Максимальное качество + h264 + raw: videoFrames=7206, audioFramesDropped=528, audioUnderruns=1, audioSyncCorrections=11, avgAudioLatencyMs=83, maxAudioLatencyMs=90.
-- Максимальное качество + h265 + flac: videoFrames=7204, audioFramesDropped=432, audioUnderruns=1, audioSyncCorrections=9, avgAudioLatencyMs=83, maxAudioLatencyMs=90.
-- Максимальное качество + h265 + raw: videoFrames=7212, audioFramesDropped=480, audioUnderruns=2, audioSyncCorrections=10, avgAudioLatencyMs=82, maxAudioLatencyMs=89.
-- Низкая задержка + h264 + opus: videoFrames=6270, audioFramesDropped=480, audioUnderruns=0, audioSyncCorrections=10, avgAudioLatencyMs=52, maxAudioLatencyMs=60.
-- Низкая задержка + h265 + opus: videoFrames=7204, audioFramesDropped=432, audioUnderruns=0, audioSyncCorrections=9, avgAudioLatencyMs=43, maxAudioLatencyMs=60.
-- Низкая задержка + h264 + aac: videoFrames=7247, audioFramesDropped=528, audioUnderruns=0, audioSyncCorrections=11, avgAudioLatencyMs=51, maxAudioLatencyMs=60.
-- Низкая задержка + h264 + flac: videoFrames=7247, audioFramesDropped=432, audioUnderruns=0, audioSyncCorrections=9, avgAudioLatencyMs=43, maxAudioLatencyMs=60.
-- Низкая задержка + h264 + raw: videoFrames=7196, audioFramesDropped=384, audioUnderruns=6, audioSyncCorrections=8, avgAudioLatencyMs=53, maxAudioLatencyMs=60.
-- Низкая задержка + h265 + aac: videoFrames=7176, audioFramesDropped=480, audioUnderruns=2, audioSyncCorrections=10, avgAudioLatencyMs=53, maxAudioLatencyMs=60.
-- Низкая задержка + h265 + flac: videoFrames=7150, audioFramesDropped=384, audioUnderruns=0, audioSyncCorrections=8, avgAudioLatencyMs=44, maxAudioLatencyMs=60.
-- Низкая задержка + h265 + raw: videoFrames=7195, audioFramesDropped=336, audioUnderruns=1, audioSyncCorrections=7, avgAudioLatencyMs=53, maxAudioLatencyMs=60.
-
-Промежуточный вывод
-- На текущем Wi-Fi baseline лучший общий результат пока у h264 + opus.
-- Баланс как продуктовый default теперь фиксируем как h264 + opus при 10 Мбит/с и 60 FPS, чтобы он был спокойнее и шире по совместимости.
-- h265 дает больше videoFrames, но приносит audioFramesDropped и sync corrections.
-- aac/flac/raw на этом устройстве хуже opus по dropped frames и sync corrections, даже когда underruns = 0.
-- Максимальное качество на текущем Wi-Fi уже заметно тяжелее Баланса независимо от h264/h265.
-- Для product default h264 + opus пока выглядит самым надежным сочетанием.
-- Во всех проверенных сочетаниях Максимального качества flac/raw не дали преимущества над opus по цифрам.
-- Если смотреть только на Wi-Fi counters, лучший компромисс для Максимального качества сейчас скорее h264 + opus, а не более экзотические сочетания.
-- Для Низкой задержки лучший общий Wi-Fi результат по цифрам сейчас у h265 + raw, но это уже не универсальный default, а более рискованный low-latency preset.
-- Если нужен более консервативный low-latency baseline, то h265 + flac выглядит чище по underruns при почти тех же dropped/sync.
-- Низкая задержка на h264 + opus показала странный warmup с медленным набором videoFrames в начале прогона, это стоит отдельно проверить глазами потом.
-- Текущий рабочий кандидат для product default в профиле Низкая задержка: h265 + flac.
-- h265 + raw пока оставляем как быстрый агрессивный вариант для ручного выбора и живой проверки ушами.
-- Максимальное качество теперь настраиваем не под минимальные counters, а под максимально плотную картинку и лучший звук с допустимой ценой по задержке.
-- Текущий рабочий кандидат для product default в профиле Максимальное качество: h265 + flac, 24 Мбит/с, 120 FPS.
-- Безлимитный видео-битрейт пока оставляем как ручной advanced-вариант, а не дефолт профиля.
-
-Незакрытые физические сценарии
-- cable pull / reconnect
-- phone sleep / wake
-- detached window
-- default audio device change
-""";
-
-    private const string TestCodecPlanSummary = """
-Текущий план
-- AV1 не делаем частью стандартных профилей.
-- AV1 оставляем только как экспериментальный ручной выбор.
-- Основной практический проход: h264 и h265.
-- Аудио-проход: opus, aac, flac.
-- Первый hardening-проход: UI и launch должны зажимать несовместимые bitrate/FPS/buffer значения до безопасных.
-
-Текущий этап
-1. Утвердить кандидата для Низкой задержки.
-2. Зафиксировать Баланс как спокойный everyday-default.
-3. Дожать Максимальное качество как тяжелый quality-first профиль и потом добрать субъективную оценку ушами.
-
-Что сравниваем
-- визуальная плавность
-- субъективная четкость картинки
-- стабильность аудио
-- underruns / sync corrections
-- поведение на Wi-Fi и USB
-
-Как использовать вкладку
-- после каждого прогона обновляем здесь текущие выводы
-- когда этап настройки профилей и кодеков закончится, вкладку удаляем
-- текущий дефолт-кандидат для Низкой задержки: h265 + flac
-- текущий агрессивный ручной кандидат для Низкой задержки: h265 + raw
-- текущий дефолт-кандидат для Баланса: h264 + opus, 10 Мбит/с, 60 FPS
-- текущий дефолт-кандидат для Максимального качества: h265 + flac, 24 Мбит/с, 120 FPS
-
-Шаблон записи результата
-- транспорт: Wi-Fi
-- профиль:
-- видео-кодек:
-- аудио-кодек:
-- bitrate / fps / buffers:
-- субъективно:
-- counters:
-
-Что уже видно как общие настройки вне профиля
-- audio.output_device
-- audio.volume_percent
-- input.keyboard_mode / input.mouse_mode / input.display_ime_policy
-- clipboard.disable_autosync
-- preview.fullscreen_on_start / preview.detached.stretch
-- window.title / window.shortcut_mod / window.width / window.height
-- device.screen_off_timeout
-- recording.path / recording.format
-- transport.port_range / reconnect policy
-""";
-
     private Dictionary<string, Dictionary<string, string>> _sections = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<AudioRenderDeviceInfo> _audioRenderDevices = [];
-    // Suppress SelectionChanged handlers until the page has fully loaded.
+    private MirrlyHotKeyConfig _editingHotKeyConfig = MirrlyHotKeyConfig.Default;
+    private MirrlyHotKeyAction? _recordingHotKeyAction;
+    private string _activeCategoryTag = "profiles";
     private bool _isLoading = true;
+    private bool _isDirty;
+    private int _loadGeneration;
 
     public SettingsPage()
     {
         InitializeComponent();
         Loaded += SettingsPage_Loaded;
+        WireDirtyTracking();
+    }
+
+    protected override void OnNavigatedTo(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        App.ErrorLog.EntryWritten -= ErrorLog_EntryWritten;
+        App.ErrorLog.EntryWritten += ErrorLog_EntryWritten;
+        App.SensitiveDataVisibilityChanged -= App_SensitiveDataVisibilityChanged;
+        App.SensitiveDataVisibilityChanged += App_SensitiveDataVisibilityChanged;
+        UpdateErrorLogSummary();
+    }
+
+    protected override void OnNavigatedFrom(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
+    {
+        base.OnNavigatedFrom(e);
+        CancelHotKeyRecording();
+        App.ErrorLog.EntryWritten -= ErrorLog_EntryWritten;
+        App.SensitiveDataVisibilityChanged -= App_SensitiveDataVisibilityChanged;
     }
 
     private async void SettingsPage_Loaded(object sender, RoutedEventArgs e)
@@ -180,8 +92,73 @@ Wi-Fi codec sweep 2026-04-21
             SectionComboBox.SelectedIndex = 0;
         }
 
-        SettingsNav.SelectedItem = SettingsNav.MenuItems[0];
+        UpdateCategoryVisuals(_activeCategoryTag, animate: false);
         await ReloadAsync();
+    }
+
+    private void WireDirtyTracking()
+    {
+        foreach (var toggle in new[]
+        {
+            EnableVideoToggle, ShowTouchesToggle, EnableAudioToggle, AudioDupToggle, RequireAudioToggle, AudioMutedToggle,
+            ShowImeToggle, PreferTextToggle, NoClipboardAutosyncToggle, AlwaysOnTopToggle, BorderlessToggle,
+            FullscreenToggle, DetachedPreviewStretchToggle, StayAwakeToggle, TurnScreenOffToggle, DisableScreensaverToggle,
+            ForceAdbForwardToggle, UseUsbByDefaultToggle, ReconnectLastDeviceToggle, PreferConnectedDeviceToggle,
+            IgnoreDeviceFiltersToggle, PrintFpsToggle, HotKeysEnabledToggle
+        })
+        {
+            toggle.Toggled += (_, _) => MarkDirty();
+        }
+
+        HotKeysEnabledToggle.Toggled += (_, _) =>
+        {
+            if (_isLoading)
+            {
+                return;
+            }
+
+            _editingHotKeyConfig = _editingHotKeyConfig with { Enabled = HotKeysEnabledToggle.IsOn };
+            RefreshHotKeyUi();
+        };
+
+        foreach (var combo in new[]
+        {
+            VideoCodecComboBox, MaxFpsComboBox, VideoBitRateComboBox, AudioCodecComboBox, AudioSourceComboBox,
+            AudioOutputDeviceComboBox, AudioBitRateComboBox, AudioBufferComboBox, AudioOutputBufferComboBox,
+            RecordFormatComboBox, KeyboardModeComboBox, MouseModeComboBox, DisplayImePolicyComboBox,
+            PauseOnExitComboBox, TrayIconStyleComboBox, BitrateModeExperimentComboBox, FlacCompressionExperimentComboBox
+        })
+        {
+            combo.SelectionChanged += (_, _) => MarkDirty();
+        }
+
+        foreach (var box in new[]
+        {
+            MaxSizeTextBox, VideoBufferTextBox, RecordPathTextBox, ScreenOffTimeoutTextBox, PortRangeTextBox,
+            VideoCodecOptionsTextBox, AudioCodecOptionsTextBox, WindowTitleTextBox, ShortcutModTextBox,
+            WindowWidthTextBox, WindowHeightTextBox
+        })
+        {
+            box.TextChanged += (_, _) => MarkDirty();
+        }
+
+        AudioVolumeSlider.ValueChanged += (_, _) => MarkDirty();
+    }
+
+    private void MarkDirty()
+    {
+        if (_isLoading || _isDirty)
+        {
+            return;
+        }
+
+        _isDirty = true;
+        UpdateDirtyIndicator();
+    }
+
+    private void UpdateDirtyIndicator()
+    {
+        SaveSettingsButtonText.Text = _isDirty ? "Сохранить *" : "Сохранить";
     }
 
     private string CurrentSectionName
@@ -209,35 +186,50 @@ Wi-Fi codec sweep 2026-04-21
     private async Task ReloadAsync()
     {
         _isLoading = true;
+        var generation = ++_loadGeneration;
         try
         {
             _sections = await App.Service.ReadProductIniAsync();
             _audioRenderDevices = App.Service.GetAudioRenderDevices();
             PopulateAudioOutputDeviceOptions();
-            PopulateTestSection();
             LoadSection(CurrentSectionName);
+            _isDirty = false;
+            UpdateDirtyIndicator();
         }
         catch (Exception ex)
         {
-            ShowMessage($"Ошибка чтения: {ex.Message}", InfoBarSeverity.Error, ex, "Settings reload");
+            ShowMessage($"Ошибка чтения настроек: {ex.Message}", InfoBarSeverity.Error, ex, "Settings reload");
         }
         finally
         {
             _isLoading = false;
+            ScheduleCleanLoadReset(generation);
         }
+    }
+
+    private void ScheduleCleanLoadReset(int generation)
+    {
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+        {
+            if (generation == _loadGeneration)
+            {
+                _isDirty = false;
+                UpdateDirtyIndicator();
+            }
+        });
     }
 
     private void LoadSection(string sectionName)
     {
         var effective = App.Service.GetEffectiveProductSectionSettings(sectionName, _sections);
-        var sectionLabel = MirrlyProfileCatalog.GetUserLabel(sectionName);
-        SectionHintInfoBar.Title = sectionName.Equals(MirrlyProfileCatalog.GlobalId, StringComparison.OrdinalIgnoreCase)
-            ? sectionLabel
-            : $"Профиль: {sectionLabel}";
-        SectionHintInfoBar.Message = App.Service.GetSectionMergeDescription(sectionName);
-        ScreenshotCapturesPathTextBox.Text = App.Service.Context.ScreenshotCapturesPath;
+        SectionHintTextBlock.Text = App.Service.GetSectionMergeDescription(sectionName);
+        UpdateCapturesPathText();
+        UpdateErrorLogSummary();
 
         SetComboSelection(PauseOnExitComboBox, GetValue(effective, "legacy.pause_on_exit"));
+        LegacyPauseOnExitRow.Visibility = App.Platform.SessionBackend.HasCompatibilityFallback
+            ? Visibility.Visible
+            : Visibility.Collapsed;
 
         SetComboSelection(KeyboardModeComboBox, GetValue(effective, "input.keyboard_mode"));
         SetComboSelection(MouseModeComboBox, GetValue(effective, "input.mouse_mode"));
@@ -245,6 +237,10 @@ Wi-Fi codec sweep 2026-04-21
         SetToggleState(ShowImeToggle, GetValue(effective, "input.show_ime_with_hard_keyboard"));
         SetToggleState(PreferTextToggle, GetValue(effective, "input.prefer_text"));
         SetToggleState(NoClipboardAutosyncToggle, GetValue(effective, "clipboard.disable_autosync"));
+
+        _editingHotKeyConfig = MirrlyHotKeyConfig.FromSettings(effective);
+        HotKeysEnabledToggle.IsOn = _editingHotKeyConfig.Enabled;
+        RefreshHotKeyUi();
 
         var effectiveVideoCodec = GetValue(effective, "video.codec");
         SetComboSelection(VideoCodecComboBox, effectiveVideoCodec);
@@ -259,6 +255,7 @@ Wi-Fi codec sweep 2026-04-21
         MaxSizeTextBox.Text = GetValue(effective, "video.max_size");
         SetToggleState(EnableVideoToggle, GetValue(effective, "video.enabled"));
         SetToggleState(ShowTouchesToggle, GetValue(effective, "device.show_touches"));
+        UpdateVideoEnabledState();
 
         var effectiveAudioCodec = GetValue(effective, "audio.codec");
         SetComboSelection(AudioCodecComboBox, effectiveAudioCodec);
@@ -281,6 +278,7 @@ Wi-Fi codec sweep 2026-04-21
         SetToggleState(AudioDupToggle, GetValue(effective, "audio.duplicate_on_device"));
         SetToggleState(RequireAudioToggle, GetValue(effective, "audio.required"));
         SetToggleState(AudioMutedToggle, GetValue(effective, "audio.muted"));
+        UpdateAudioEnabledState();
 
         SetToggleState(AlwaysOnTopToggle, GetValue(effective, "window.always_on_top"));
         SetToggleState(FullscreenToggle, GetValue(effective, "preview.fullscreen_on_start"));
@@ -288,6 +286,9 @@ Wi-Fi codec sweep 2026-04-21
         SetToggleState(StayAwakeToggle, GetValue(effective, "device.stay_awake"));
         SetToggleState(TurnScreenOffToggle, GetValue(effective, "device.turn_screen_off_on_start"));
         SetToggleState(DisableScreensaverToggle, GetValue(effective, "system.disable_screensaver"));
+        SetComboSelection(
+            TrayIconStyleComboBox,
+            MirrlyTrayIconConfig.ToSettingValue(MirrlyTrayIconConfig.FromSettings(effective)));
         SetToggleState(PrintFpsToggle, GetValue(effective, "diagnostics.print_fps"));
         SetToggleState(DetachedPreviewStretchToggle, GetValue(effective, "preview.detached.stretch"));
 
@@ -352,6 +353,8 @@ Wi-Fi codec sweep 2026-04-21
                 ["device.stay_awake"] = GetToggleValue(StayAwakeToggle),
                 ["device.turn_screen_off_on_start"] = GetToggleValue(TurnScreenOffToggle),
                 ["system.disable_screensaver"] = GetToggleValue(DisableScreensaverToggle),
+                [MirrlyTrayIconConfig.KeyIconStyle] = MirrlyTrayIconConfig.ToSettingValue(
+                    MirrlyTrayIconConfig.ParseStyle(GetComboValue(TrayIconStyleComboBox))),
                 ["diagnostics.print_fps"] = GetToggleValue(PrintFpsToggle),
                 ["preview.detached.stretch"] = GetToggleValue(DetachedPreviewStretchToggle),
 
@@ -384,19 +387,77 @@ Wi-Fi codec sweep 2026-04-21
             values[BuildAudioCodecStateKey(audioCodecForPersistence, "codec_options")] = AudioCodecOptionsTextBox.Text.Trim();
             values[BuildAudioCodecStateKey(audioCodecForPersistence, "record_format")] = GetComboValue(RecordFormatComboBox);
 
+            foreach (var hotKeyPair in (_editingHotKeyConfig with { Enabled = HotKeysEnabledToggle.IsOn }).ToSettingsDictionary())
+            {
+                values[hotKeyPair.Key] = hotKeyPair.Value;
+            }
+
             await SaveMirroredSettingsAsync(CurrentSectionName, values);
-            _sections = await App.Service.ReadProductIniAsync();
-            LoadSection(CurrentSectionName);
+            await MainWindow.Instance.ReloadHotKeysAsync();
+            await MainWindow.Instance.ReloadTrayIconAsync();
+            _isLoading = true;
+            try
+            {
+                _sections = await App.Service.ReadProductIniAsync();
+                LoadSection(CurrentSectionName);
+                _isDirty = false;
+                UpdateDirtyIndicator();
+            }
+            finally
+            {
+                _isLoading = false;
+            }
+
             var sectionLabel = MirrlyProfileCatalog.GetUserLabel(CurrentSectionName);
             var successMessage = CurrentSectionName.Equals(MirrlyProfileCatalog.GlobalId, StringComparison.OrdinalIgnoreCase)
                 ? $"{sectionLabel} сохранены."
                 : $"Профиль «{sectionLabel}» сохранён.";
             ShowMessage(successMessage, InfoBarSeverity.Success);
+            _ = MirrlyMotion.FlashButtonConfirmAsync(SaveSettingsIcon, SaveSettingsButtonText, "Сохранено", holdMs: 1300);
         }
         catch (Exception ex)
         {
             ShowMessage($"Ошибка сохранения: {ex.Message}", InfoBarSeverity.Error, ex, "Settings save");
         }
+    }
+
+    private void ErrorLog_EntryWritten(object? sender, ErrorLogEntry e)
+    {
+        DispatcherQueue.TryEnqueue(UpdateErrorLogSummary);
+    }
+
+    private void App_SensitiveDataVisibilityChanged(object? sender, EventArgs e)
+    {
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            UpdateCapturesPathText();
+            UpdateErrorLogSummary();
+        });
+    }
+
+    private void UpdateCapturesPathText()
+    {
+        var path = App.Service.Context.ScreenshotCapturesPath;
+        ScreenshotCapturesPathTextBox.Text = App.SensitiveDataVisible
+            ? path
+            : SensitiveDataMasker.Mask(path);
+    }
+
+    private void UpdateErrorLogSummary()
+    {
+        if (ErrorLogSummaryTextBlock is null || ErrorLogPathTextBlock is null)
+        {
+            return;
+        }
+
+        var entries = App.ErrorLog.ReadEntries();
+        ErrorLogSummaryTextBlock.Text = entries.Count == 0
+            ? "Ошибок не зафиксировано"
+            : $"Записей: {entries.Count} (последняя: {entries[0].TimestampText})";
+
+        ErrorLogPathTextBlock.Text = App.SensitiveDataVisible
+            ? App.ErrorLog.LogPath
+            : SensitiveDataMasker.Mask(App.ErrorLog.LogPath);
     }
 
     private static string GetValue(IReadOnlyDictionary<string, string> section, string key) =>
@@ -415,13 +476,6 @@ Wi-Fi codec sweep 2026-04-21
         effective.TryGetValue(stateKey, out var rememberedValue) && !string.IsNullOrWhiteSpace(rememberedValue)
             ? rememberedValue
             : fallbackValue;
-
-    private void PopulateTestSection()
-    {
-        TestProfilesTextBox.Text = TestProfilesSummary;
-        TestResultsTextBox.Text = TestResultsSummary;
-        TestCodecPlanTextBox.Text = TestCodecPlanSummary;
-    }
 
     private void RefreshVideoCodecDependentControls(string desiredBitRate, string desiredFps)
     {
@@ -508,13 +562,7 @@ Wi-Fi codec sweep 2026-04-21
             parsed = 100;
         }
 
-        parsed = parsed switch
-        {
-            < 0 => 0,
-            > 200 => 200,
-            _ => parsed,
-        };
-
+        parsed = Math.Clamp(parsed, 0, 200);
         AudioVolumeSlider.Value = parsed;
         AudioVolumeValueTextBlock.Text = $"{(int)parsed}%";
     }
@@ -570,16 +618,6 @@ Wi-Fi codec sweep 2026-04-21
 
     private static void SetToggleState(ToggleSwitch toggle, string value) =>
         toggle.IsOn = string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
-
-    private static string FormatBitRateValue(string value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return string.Empty;
-        }
-
-        return value.Trim().TrimEnd('M', 'm', 'K', 'k');
-    }
 
     private static void EnsureComboOption(ComboBox comboBox, string value, Func<string, string>? formatter = null)
     {
@@ -637,12 +675,7 @@ Wi-Fi codec sweep 2026-04-21
 
         if (item.Tag is string tag)
         {
-            if (string.IsNullOrEmpty(tag))
-            {
-                return string.Empty;
-            }
-
-            return tag;
+            return string.IsNullOrEmpty(tag) ? string.Empty : tag;
         }
 
         var content = item.Content?.ToString() ?? string.Empty;
@@ -698,24 +731,86 @@ Wi-Fi codec sweep 2026-04-21
         return GetValue(App.Service.GetEffectiveProductSectionSettings(CurrentSectionName, _sections), "audio.codec");
     }
 
-    private void SettingsNav_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    private void CategoryTab_Click(object sender, RoutedEventArgs e)
     {
-        if (args.SelectedItem is NavigationViewItem navItem)
+        if (sender is not Button { Tag: string tag } ||
+            string.Equals(tag, _activeCategoryTag, StringComparison.OrdinalIgnoreCase))
         {
-            UpdateSectionVisibility(navItem.Tag?.ToString());
+            return;
+        }
+
+        _activeCategoryTag = tag;
+        UpdateCategoryVisuals(tag, animate: true);
+    }
+
+    private void UpdateCategoryVisuals(string activeTag, bool animate)
+    {
+        var activeBg = new SolidColorBrush(Color.FromArgb(255, 27, 60, 102));
+        var activeBorder = new SolidColorBrush(Color.FromArgb(255, 77, 163, 255));
+        var activeFg = new SolidColorBrush(Color.FromArgb(255, 244, 248, 255));
+
+        var idleBg = new SolidColorBrush(Color.FromArgb(255, 20, 26, 36));
+        var idleBorder = new SolidColorBrush(Color.FromArgb(255, 35, 43, 57));
+        var idleFg = new SolidColorBrush(Color.FromArgb(255, 164, 176, 196));
+
+        foreach (var tag in CategoryTags)
+        {
+            if (FindName($"NavTab_{tag}") is Button tabButton)
+            {
+                var isSelected = string.Equals(tag, activeTag, StringComparison.OrdinalIgnoreCase);
+                tabButton.Background = isSelected ? activeBg : idleBg;
+                tabButton.BorderBrush = isSelected ? activeBorder : idleBorder;
+                tabButton.BorderThickness = new Thickness(1);
+                tabButton.Foreground = isSelected ? activeFg : idleFg;
+            }
+
+            if (FindName($"Section_{tag}") is UIElement sectionElement)
+            {
+                var isSelected = string.Equals(tag, activeTag, StringComparison.OrdinalIgnoreCase);
+                sectionElement.Visibility = isSelected ? Visibility.Visible : Visibility.Collapsed;
+                if (isSelected && animate)
+                {
+                    MirrlyMotion.AnimatePanelReveal(sectionElement, fromY: 6f, durationMs: 160);
+                }
+            }
         }
     }
 
-    private void UpdateSectionVisibility(string? activeTag)
+    private void EnableVideoToggle_Toggled(object sender, RoutedEventArgs e)
     {
-        var tags = new[] { "profiles", "video", "audio", "input", "window", "test", "advanced" };
-        foreach (var tag in tags)
+        UpdateVideoEnabledState();
+    }
+
+    private void UpdateVideoEnabledState()
+    {
+        if (VideoDependentPanel is null)
         {
-            var element = FindName($"Section_{tag}") as UIElement;
-            if (element != null)
-            {
-                element.Visibility = tag == activeTag ? Visibility.Visible : Visibility.Collapsed;
-            }
+            return;
+        }
+
+        VideoDependentPanel.Visibility = EnableVideoToggle.IsOn ? Visibility.Visible : Visibility.Collapsed;
+        if (EnableVideoToggle.IsOn && !_isLoading)
+        {
+            MirrlyMotion.AnimatePanelReveal(VideoDependentPanel, fromY: 4f, durationMs: 150);
+        }
+    }
+
+    private void EnableAudioToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        UpdateAudioEnabledState();
+    }
+
+    private void UpdateAudioEnabledState()
+    {
+        if (AudioDependentPanel is null)
+        {
+            return;
+        }
+
+        AudioDependentPanel.Visibility = EnableAudioToggle.IsOn ? Visibility.Visible : Visibility.Collapsed;
+        if (EnableAudioToggle.IsOn && !_isLoading)
+        {
+            MirrlyMotion.AnimatePanelReveal(AudioDependentPanel, fromY: 4f, durationMs: 150);
         }
     }
 
@@ -728,23 +823,49 @@ Wi-Fi codec sweep 2026-04-21
         MainWindow.Instance.ShowNotification(message, severity, exception, source);
     }
 
-    private async void ReloadButton_Click(object sender, RoutedEventArgs e) => await ReloadAsync();
+    private async void ReloadButton_Click(object sender, RoutedEventArgs e)
+    {
+        MirrlyMotion.AnimateIconSpinOnce(ReloadSettingsIcon);
+        await ReloadAsync();
+        _ = MirrlyMotion.FlashIconConfirmAsync(ReloadSettingsIcon, holdMs: 850);
+    }
 
     private async void SaveButton_Click(object sender, RoutedEventArgs e) => await SaveAsync();
 
-    private void OpenFolderButton_Click(object sender, RoutedEventArgs e)
-    {
+    private void OpenFolderButton_Click(object sender, RoutedEventArgs e) =>
         App.Service.OpenProjectFolder();
-    }
 
-    private void OpenSettingsFileButton_Click(object sender, RoutedEventArgs e)
-    {
+    private void OpenSettingsFileButton_Click(object sender, RoutedEventArgs e) =>
         App.Service.OpenSettingsEditor();
+
+    private void OpenScreenshotsFolderButton_Click(object sender, RoutedEventArgs e) =>
+        App.Service.OpenScreenshotCapturesFolder();
+
+    private void OpenErrorLogButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            App.ErrorLog.OpenLogFile();
+        }
+        catch (Exception ex)
+        {
+            ShowMessage($"Не удалось открыть журнал ошибок: {ex.Message}", InfoBarSeverity.Error, ex, "Settings error log");
+        }
     }
 
-    private void OpenScreenshotsFolderButton_Click(object sender, RoutedEventArgs e)
+    private void ClearErrorLogButton_Click(object sender, RoutedEventArgs e)
     {
-        App.Service.OpenScreenshotCapturesFolder();
+        try
+        {
+            App.ErrorLog.Clear();
+            UpdateErrorLogSummary();
+            ShowMessage("Журнал ошибок очищен.", InfoBarSeverity.Success);
+            _ = MirrlyMotion.FlashIconConfirmAsync(ClearErrorLogIcon);
+        }
+        catch (Exception ex)
+        {
+            ShowMessage($"Не удалось очистить журнал ошибок: {ex.Message}", InfoBarSeverity.Error, ex, "Settings error log");
+        }
     }
 
     private void SectionComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -754,7 +875,23 @@ Wi-Fi codec sweep 2026-04-21
             return;
         }
 
-        LoadSection(CurrentSectionName);
+        _isLoading = true;
+        var generation = ++_loadGeneration;
+        try
+        {
+            LoadSection(CurrentSectionName);
+            _isDirty = false;
+            UpdateDirtyIndicator();
+            if (FindName($"Section_{_activeCategoryTag}") is UIElement activeSection)
+            {
+                MirrlyMotion.AnimatePanelReveal(activeSection, fromY: 4f, durationMs: 140);
+            }
+        }
+        finally
+        {
+            _isLoading = false;
+            ScheduleCleanLoadReset(generation);
+        }
     }
 
     private void AudioVolumeSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
@@ -810,4 +947,230 @@ Wi-Fi codec sweep 2026-04-21
 
         RefreshRecordFormatDependentControls(GetComboValue(RecordFormatComboBox));
     }
+
+    private void HotKeyCaptureButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string tag } ||
+            !Enum.TryParse<MirrlyHotKeyAction>(tag, out var action))
+        {
+            return;
+        }
+
+        if (_recordingHotKeyAction == action)
+        {
+            CancelHotKeyRecording();
+            return;
+        }
+
+        _recordingHotKeyAction = action;
+        MainWindow.Instance.HotKeys?.Suspend();
+        RefreshHotKeyUi();
+        if (sender is Button captureButton)
+        {
+            captureButton.Focus(FocusState.Programmatic);
+        }
+    }
+
+    private void HotKeyCaptureButton_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (_recordingHotKeyAction is not { } action ||
+            sender is not Button { Tag: string tag } ||
+            !Enum.TryParse<MirrlyHotKeyAction>(tag, out var buttonAction) ||
+            buttonAction != action)
+        {
+            return;
+        }
+
+        e.Handled = true;
+
+        var key = e.Key;
+        if (key == VirtualKey.Escape)
+        {
+            CancelHotKeyRecording();
+            return;
+        }
+
+        if (MirrlyHotKeyService.IsModifierKey(key))
+        {
+            return;
+        }
+
+        var ctrl = IsKeyDown(VirtualKey.Control);
+        var alt = IsKeyDown(VirtualKey.Menu);
+        var shift = IsKeyDown(VirtualKey.Shift);
+        var win = IsKeyDown(VirtualKey.LeftWindows) || IsKeyDown(VirtualKey.RightWindows);
+
+        if (key is VirtualKey.Back or VirtualKey.Delete && !ctrl && !alt && !shift && !win)
+        {
+            _editingHotKeyConfig = _editingHotKeyConfig.WithBinding(action, string.Empty);
+            FinishHotKeyRecording(changed: true);
+            return;
+        }
+
+        var isGlobalAction = action is
+            MirrlyHotKeyAction.ToggleWindow or
+            MirrlyHotKeyAction.ToggleStream or
+            MirrlyHotKeyAction.Screenshot or
+            MirrlyHotKeyAction.TogglePhoneScreen;
+        var isFunctionKey = key is >= VirtualKey.F1 and <= VirtualKey.F12;
+        if (isGlobalAction && !ctrl && !alt && !shift && !win && !isFunctionKey)
+        {
+            ShowHotKeyHint("Для глобального сочетания используйте Ctrl, Alt, Shift, Win или F1-F12.", isError: true);
+            return;
+        }
+
+        var combo = MirrlyHotKeyService.FormatKeyCombo(ctrl, alt, shift, win, key);
+        if (string.IsNullOrWhiteSpace(combo))
+        {
+            ShowHotKeyHint("Эта клавиша не поддерживается как горячая клавиша.", isError: true);
+            return;
+        }
+
+        _editingHotKeyConfig = _editingHotKeyConfig.WithBinding(action, combo);
+        FinishHotKeyRecording(changed: true);
+    }
+
+    private void HotKeyCaptureButton_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (_recordingHotKeyAction is not null)
+        {
+            CancelHotKeyRecording();
+        }
+    }
+
+    private void HotKeyClearButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string tag } ||
+            !Enum.TryParse<MirrlyHotKeyAction>(tag, out var action))
+        {
+            return;
+        }
+
+        CancelHotKeyRecording();
+        _editingHotKeyConfig = _editingHotKeyConfig.WithBinding(action, string.Empty);
+        RefreshHotKeyUi();
+        MarkDirty();
+    }
+
+    private void ResetHotKeysButton_Click(object sender, RoutedEventArgs e)
+    {
+        CancelHotKeyRecording();
+        _editingHotKeyConfig = MirrlyHotKeyConfig.Default;
+        _isLoading = true;
+        try
+        {
+            HotKeysEnabledToggle.IsOn = _editingHotKeyConfig.Enabled;
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+
+        RefreshHotKeyUi();
+        MarkDirty();
+    }
+
+    private void FinishHotKeyRecording(bool changed)
+    {
+        _recordingHotKeyAction = null;
+        MainWindow.Instance.HotKeys?.Resume();
+        RefreshHotKeyUi();
+        if (changed)
+        {
+            MarkDirty();
+        }
+    }
+
+    private void CancelHotKeyRecording()
+    {
+        if (_recordingHotKeyAction is null)
+        {
+            return;
+        }
+
+        _recordingHotKeyAction = null;
+        MainWindow.Instance.HotKeys?.Resume();
+        RefreshHotKeyUi();
+    }
+
+    private void RefreshHotKeyUi()
+    {
+        if (HotKeyButton_ToggleWindow is null)
+        {
+            return;
+        }
+
+        var duplicates = MirrlyHotKeyService.FindDuplicateBindings(_editingHotKeyConfig);
+        var osErrors = MainWindow.Instance.HotKeys?.RegistrationErrors;
+
+        var defaultBg = new SolidColorBrush(Color.FromArgb(255, 20, 26, 36));
+        var defaultBorder = new SolidColorBrush(Color.FromArgb(255, 42, 53, 72));
+        var recordingBg = new SolidColorBrush(Color.FromArgb(255, 27, 60, 102));
+        var recordingBorder = new SolidColorBrush(Color.FromArgb(255, 77, 163, 255));
+        var conflictBorder = new SolidColorBrush(Color.FromArgb(255, 245, 183, 59));
+
+        foreach (var (action, captureButton, clearButton) in new[]
+        {
+            (MirrlyHotKeyAction.ToggleWindow, HotKeyButton_ToggleWindow, HotKeyClear_ToggleWindow),
+            (MirrlyHotKeyAction.ToggleStream, HotKeyButton_ToggleStream, HotKeyClear_ToggleStream),
+            (MirrlyHotKeyAction.Screenshot, HotKeyButton_Screenshot, HotKeyClear_Screenshot),
+            (MirrlyHotKeyAction.TogglePhoneScreen, HotKeyButton_TogglePhoneScreen, HotKeyClear_TogglePhoneScreen),
+            (MirrlyHotKeyAction.DetachedFullscreen, HotKeyButton_DetachedFullscreen, HotKeyClear_DetachedFullscreen),
+            (MirrlyHotKeyAction.DetachedAlwaysOnTop, HotKeyButton_DetachedAlwaysOnTop, HotKeyClear_DetachedAlwaysOnTop),
+        })
+        {
+            var isRecording = _recordingHotKeyAction == action;
+            var binding = _editingHotKeyConfig.GetBinding(action);
+            var hasDuplicate = duplicates.ContainsKey(action);
+            var hasOsError = osErrors is not null && osErrors.ContainsKey(action);
+
+            captureButton.Content = isRecording
+                ? "Нажмите клавиши..."
+                : string.IsNullOrWhiteSpace(binding)
+                    ? "Не назначено"
+                    : binding;
+            captureButton.Background = isRecording ? recordingBg : defaultBg;
+            captureButton.BorderBrush = isRecording
+                ? recordingBorder
+                : (hasDuplicate || hasOsError)
+                    ? conflictBorder
+                    : defaultBorder;
+            captureButton.Opacity = _editingHotKeyConfig.Enabled || action is MirrlyHotKeyAction.DetachedFullscreen or MirrlyHotKeyAction.DetachedAlwaysOnTop
+                ? 1.0
+                : 0.6;
+            clearButton.IsEnabled = !string.IsNullOrWhiteSpace(binding);
+        }
+
+        if (_recordingHotKeyAction is not null)
+        {
+            ShowHotKeyHint("Нажмите сочетание клавиш (Esc - отмена, Backspace - очистить).", isError: false);
+            return;
+        }
+
+        if (duplicates.Count > 0)
+        {
+            ShowHotKeyHint(duplicates.Values.First(), isError: true);
+            return;
+        }
+
+        if (osErrors is not null && osErrors.Count > 0)
+        {
+            ShowHotKeyHint(osErrors.Values.First(), isError: true);
+            return;
+        }
+
+        HotKeyStatusTextBlock.Visibility = Visibility.Collapsed;
+    }
+
+    private void ShowHotKeyHint(string text, bool isError)
+    {
+        HotKeyStatusTextBlock.Text = text;
+        HotKeyStatusTextBlock.Foreground = isError
+            ? new SolidColorBrush(Color.FromArgb(255, 245, 183, 59))
+            : new SolidColorBrush(Color.FromArgb(255, 125, 188, 255));
+        HotKeyStatusTextBlock.Visibility = Visibility.Visible;
+    }
+
+    private static bool IsKeyDown(VirtualKey key) =>
+        (InputKeyboardSource.GetKeyStateForCurrentThread(key) & CoreVirtualKeyStates.Down) == CoreVirtualKeyStates.Down;
 }

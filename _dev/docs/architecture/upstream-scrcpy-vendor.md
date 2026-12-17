@@ -2,24 +2,18 @@
 
 ## Current Pin
 
-- `tag`: `v3.3.3`
-- `commit`: `e5e58b1b307d92cbe3432431a9e22cd648f8d4d1`
+- `tag`: `v5.1`
+- `commit`: `3d624f8bab1295f3e8afc104296024128f62189a`
 - `path`: `_dev/third_party/scrcpy`
 
-## Why This Version
+## Integration Notes (`v5.1`)
 
-Mirrly currently ships binaries and settings based on `scrcpy 3.3.3`, so this pin is the lowest-risk baseline for the migration away from the external executable.
+- `scrcpy v5.1` relies on `SDL3 >= 3.2.0` (`mingw-w64-x86_64-sdl3`) instead of `SDL2`.
+- `sc_decoder` is now asynchronous and queue-driven (`sc_decoder_init(..., hwdec, copy_opaque, cbs, userdata)`, `sc_decoder_start`, `sc_decoder_stop`, `sc_decoder_join`, `sc_decoder_destroy`).
+- `sc_demuxer_init` takes an explicit `bool set_recv_date` flag.
+- `sc_frame_sink_ops.open` receives `const struct sc_stream_session *session` and `sc_frame_sink_ops.push` returns `enum sc_sink_result`.
 
 ## Upgrade Policy
 
-- Do not update the vendored upstream casually.
-- Upgrades must be recorded as a dedicated change with:
-  - new tag and commit
-  - summary of protocol/runtime changes that affect Mirrly adapters
-  - parity checklist rerun
-
-## Local Rules
-
-- Mirrly product code must not reach directly into vendored source from random locations.
-- All upstream-touching integration belongs in `Mirrly.Native` or thin adapters directly next to it.
-- Any Mirrly-specific notes for vendored source should go in machine-readable metadata or Mirrly-authored docs, not as random edits inside upstream files unless required.
+- Keep vendored source unmodified unless strictly isolated behind `Mirrly.Native`.
+- Synchronize `MIRRLY_VENDOR.json`, `bootstrap-runtime-inputs.ps1`, `preflight-release.ps1`, `build-portable-release.ps1`, and CI workflows whenever upgrading `scrcpy`.

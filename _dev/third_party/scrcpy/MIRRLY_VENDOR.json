@@ -2,8 +2,8 @@
   "name": "scrcpy",
   "upstream": {
     "url": "https://github.com/Genymobile/scrcpy",
-    "tag": "v3.3.3",
-    "commit": "e5e58b1b307d92cbe3432431a9e22cd648f8d4d1"
+    "tag": "v5.1",
+    "commit": "3d624f8bab1295f3e8afc104296024128f62189a"
   },
   "mirrly": {
     "role": "Vendored engine baseline for Mirrly.Native migration",

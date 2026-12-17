@@ -2,7 +2,7 @@
 
 #if defined(MIRRLY_NATIVE_WITH_SCRCPY_ENGINE)
 
-#include <SDL2/SDL.h>
+#include <SDL3/SDL.h>
 #include <libavcodec/avcodec.h>
 
 #include <assert.h>
@@ -82,6 +82,10 @@ struct mirrly_headless_engine {
     bool server_connection_failed;
     bool video_demuxer_started;
     bool audio_demuxer_started;
+    bool video_decoder_initialized;
+    bool video_decoder_started;
+    bool audio_decoder_initialized;
+    bool audio_decoder_started;
     bool recorder_initialized;
     bool recorder_started;
     bool control_receiver_started;
@@ -609,6 +613,16 @@ audio_demuxer_on_ended(struct sc_demuxer* demuxer,
 }
 
 static void
+decoder_on_ended(struct sc_decoder* decoder, bool success, void* userdata) {
+    (void) decoder;
+
+    struct mirrly_headless_engine* engine = userdata;
+    if (!success) {
+        emit_unexpected_fault(engine, "decoder-error");
+    }
+}
+
+static void
 update_video_size(struct mirrly_headless_engine* engine,
                   int width,
                   int height) {
@@ -670,7 +684,10 @@ get_negotiated_codec_name(const AVCodecContext* ctx, bool audio) {
         - offsetof(struct mirrly_headless_frame_sink, frame_sink)))
 
 static bool
-frame_sink_open(struct sc_frame_sink* sink, const AVCodecContext* ctx) {
+frame_sink_open(struct sc_frame_sink* sink,
+                const AVCodecContext* ctx,
+                const struct sc_stream_session* session) {
+    (void) session;
     struct mirrly_headless_frame_sink* mirrly_sink =
         FRAME_SINK_DOWNCAST(sink);
     if (ctx) {
@@ -712,7 +729,7 @@ frame_sink_close(struct sc_frame_sink* sink) {
                                   : "video-decoder-closed");
 }
 
-static bool
+static enum sc_sink_result
 frame_sink_push(struct sc_frame_sink* sink, const AVFrame* frame) {
     struct mirrly_headless_frame_sink* mirrly_sink =
         FRAME_SINK_DOWNCAST(sink);
@@ -739,16 +756,15 @@ frame_sink_push(struct sc_frame_sink* sink, const AVFrame* frame) {
             mirrly_result render_result =
                 mirrly_d3d11_renderer_render_frame(mirrly_sink->engine->renderer,
                                                    frame);
-            if (render_result == MIRRLY_RESULT_OK) {
-                ++mirrly_sink->engine->stats.video_frames_rendered;
-            } else if (render_result != MIRRLY_RESULT_NOT_READY) {
+            if (render_result != MIRRLY_RESULT_OK
+                    && render_result != MIRRLY_RESULT_NOT_READY) {
                 emit_log(mirrly_sink->engine, MIRRLY_LOG_WARN,
-                         "D3D11 renderer failed to present a decoded frame.");
+                         "D3D11 renderer failed to queue a decoded frame.");
             }
         }
     }
 
-    return true;
+    return SC_SINK_OK;
 }
 
 static void
@@ -769,7 +785,7 @@ frame_sink_init(struct mirrly_headless_frame_sink* sink,
 static mirrly_result
 wait_for_server(struct mirrly_headless_engine* engine) {
     sc_mutex_lock(&engine->mutex);
-    while (!engine->server_connected && !engine->server_connection_failed) {
+    while (!engine->stopped && !engine->server_connected && !engine->server_connection_failed) {
         sc_tick deadline = sc_tick_now() + SC_TICK_FROM_SEC(30);
         if (!sc_cond_timedwait(&engine->server_cond, &engine->mutex,
                                deadline)) {
@@ -777,6 +793,12 @@ wait_for_server(struct mirrly_headless_engine* engine) {
             emit_event(engine, "server-connect-timeout");
             return MIRRLY_RESULT_NOT_READY;
         }
+    }
+
+    if (engine->stopped) {
+        sc_mutex_unlock(&engine->mutex);
+        emit_event(engine, "server-connect-cancelled");
+        return MIRRLY_RESULT_NOT_READY;
     }
 
     bool connected = engine->server_connected;
@@ -848,15 +870,24 @@ start_media_graph(struct mirrly_headless_engine* engine) {
         emit_event(engine, "recording-started");
     }
 
+    static const struct sc_decoder_callbacks decoder_cbs = {
+        .on_ended = decoder_on_ended,
+    };
+
     if (engine->options.video_enabled) {
         static const struct sc_demuxer_callbacks video_demuxer_cbs = {
             .on_ended = video_demuxer_on_ended,
         };
 
         sc_demuxer_init(&engine->video_demuxer, "video",
-                        engine->server.video_socket, &video_demuxer_cbs,
+                        engine->server.video_socket, false, &video_demuxer_cbs,
                         engine);
-        sc_decoder_init(&engine->video_decoder, "video");
+        if (!sc_decoder_init(&engine->video_decoder, "video", NULL, false,
+                             &decoder_cbs, engine)) {
+            return MIRRLY_RESULT_INTERNAL_ERROR;
+        }
+        engine->video_decoder_initialized = true;
+
         frame_sink_init(&engine->video_sink, engine, false);
         sc_packet_source_add_sink(&engine->video_demuxer.packet_source,
                                   &engine->video_decoder.packet_sink);
@@ -866,6 +897,11 @@ start_media_graph(struct mirrly_headless_engine* engine) {
         }
         sc_frame_source_add_sink(&engine->video_decoder.frame_source,
                                  &engine->video_sink.frame_sink);
+
+        if (!sc_decoder_start(&engine->video_decoder)) {
+            return MIRRLY_RESULT_INTERNAL_ERROR;
+        }
+        engine->video_decoder_started = true;
     }
 
     if (engine->options.audio_enabled) {
@@ -874,9 +910,14 @@ start_media_graph(struct mirrly_headless_engine* engine) {
         };
 
         sc_demuxer_init(&engine->audio_demuxer, "audio",
-                        engine->server.audio_socket, &audio_demuxer_cbs,
+                        engine->server.audio_socket, false, &audio_demuxer_cbs,
                         engine);
-        sc_decoder_init(&engine->audio_decoder, "audio");
+        if (!sc_decoder_init(&engine->audio_decoder, "audio", NULL, false,
+                             &decoder_cbs, engine)) {
+            return MIRRLY_RESULT_INTERNAL_ERROR;
+        }
+        engine->audio_decoder_initialized = true;
+
         frame_sink_init(&engine->audio_sink, engine, true);
         sc_packet_source_add_sink(&engine->audio_demuxer.packet_source,
                                   &engine->audio_decoder.packet_sink);
@@ -886,6 +927,11 @@ start_media_graph(struct mirrly_headless_engine* engine) {
         }
         sc_frame_source_add_sink(&engine->audio_decoder.frame_source,
                                  &engine->audio_sink.frame_sink);
+
+        if (!sc_decoder_start(&engine->audio_decoder)) {
+            return MIRRLY_RESULT_INTERNAL_ERROR;
+        }
+        engine->audio_decoder_started = true;
     }
 
     if (engine->options.video_enabled && !sc_demuxer_start(&engine->video_demuxer)) {
@@ -1039,8 +1085,10 @@ mirrly_headless_engine_create(const mirrly_session_options* options,
     engine->sync_initialized = true;
     engine->surface.kind = MIRRLY_SURFACE_NONE;
 
+    bool low_latency = engine->profile_id
+        && _stricmp(engine->profile_id, "low-latency") == 0;
     mirrly_result renderer_result =
-        mirrly_d3d11_renderer_create(&engine->callbacks, &engine->renderer);
+        mirrly_d3d11_renderer_create(&engine->callbacks, low_latency, &engine->renderer);
     if (renderer_result != MIRRLY_RESULT_OK) {
         sc_cond_destroy(&engine->server_cond);
         sc_mutex_destroy(&engine->mutex);
@@ -1077,7 +1125,7 @@ mirrly_headless_engine_start(struct mirrly_headless_engine* engine) {
         return MIRRLY_RESULT_OK;
     }
 
-    if (SDL_Init(0) != 0) {
+    if (!SDL_Init(0)) {
         emit_log(engine, MIRRLY_LOG_ERROR, SDL_GetError());
         return MIRRLY_RESULT_INTERNAL_ERROR;
     }
@@ -1106,10 +1154,23 @@ mirrly_headless_engine_start(struct mirrly_headless_engine* engine) {
     }
     engine->server_initialized = true;
 
+    sc_mutex_lock(&engine->mutex);
+    if (engine->stopped) {
+        sc_mutex_unlock(&engine->mutex);
+        return MIRRLY_RESULT_NOT_READY;
+    }
+    sc_mutex_unlock(&engine->mutex);
+
     if (!sc_server_start(&engine->server)) {
         return MIRRLY_RESULT_INTERNAL_ERROR;
     }
+    sc_mutex_lock(&engine->mutex);
     engine->server_started = true;
+    bool stopped_during_server_start = engine->stopped;
+    sc_mutex_unlock(&engine->mutex);
+    if (stopped_during_server_start) {
+        return MIRRLY_RESULT_NOT_READY;
+    }
     emit_event(engine, "server-started");
 
     mirrly_result result = wait_for_server(engine);
@@ -1117,10 +1178,24 @@ mirrly_headless_engine_start(struct mirrly_headless_engine* engine) {
         return result;
     }
 
+    sc_mutex_lock(&engine->mutex);
+    if (engine->stopped) {
+        sc_mutex_unlock(&engine->mutex);
+        return MIRRLY_RESULT_NOT_READY;
+    }
+    sc_mutex_unlock(&engine->mutex);
+
     result = start_control_receiver(engine);
     if (result != MIRRLY_RESULT_OK) {
         return result;
     }
+
+    sc_mutex_lock(&engine->mutex);
+    if (engine->stopped) {
+        sc_mutex_unlock(&engine->mutex);
+        return MIRRLY_RESULT_NOT_READY;
+    }
+    sc_mutex_unlock(&engine->mutex);
 
     return start_media_graph(engine);
 }
@@ -1131,23 +1206,55 @@ mirrly_headless_engine_stop(struct mirrly_headless_engine* engine) {
         return MIRRLY_RESULT_INVALID_ARGUMENT;
     }
 
-    if (engine->stopped) {
-        return MIRRLY_RESULT_OK;
+    bool should_stop_server = false;
+    if (engine->sync_initialized) {
+        sc_mutex_lock(&engine->mutex);
+        if (engine->stopped) {
+            sc_mutex_unlock(&engine->mutex);
+            return MIRRLY_RESULT_OK;
+        }
+
+        engine->stopped = true;
+        should_stop_server = engine->server_started;
+        sc_cond_signal(&engine->server_cond);
+        sc_mutex_unlock(&engine->mutex);
+    } else {
+        if (engine->stopped) {
+            return MIRRLY_RESULT_OK;
+        }
+        engine->stopped = true;
+        should_stop_server = engine->server_started;
     }
 
-    engine->stopped = true;
+    if (engine->video_decoder_started) {
+        sc_decoder_stop(&engine->video_decoder);
+    }
+
+    if (engine->audio_decoder_started) {
+        sc_decoder_stop(&engine->audio_decoder);
+    }
 
     if (engine->recorder_initialized) {
         sc_recorder_stop(&engine->recorder);
     }
 
-    if (engine->server_started) {
+    if (should_stop_server) {
         sc_server_stop(&engine->server);
     }
 
     if (engine->control_receiver_started) {
         sc_thread_join(&engine->control_receiver_thread, NULL);
         engine->control_receiver_started = false;
+    }
+
+    if (engine->video_decoder_started) {
+        sc_decoder_join(&engine->video_decoder);
+        engine->video_decoder_started = false;
+    }
+
+    if (engine->audio_decoder_started) {
+        sc_decoder_join(&engine->audio_decoder);
+        engine->audio_decoder_started = false;
     }
 
     if (engine->video_demuxer_started) {
@@ -1182,8 +1289,25 @@ mirrly_headless_engine_stop(struct mirrly_headless_engine* engine) {
                                           });
     }
 
+    if (engine->renderer) {
+        struct mirrly_d3d11_renderer_stats video_stats;
+        mirrly_d3d11_renderer_get_stats(engine->renderer, &video_stats);
+        engine->stats.video_frames_rendered = video_stats.frames_rendered;
+        engine->stats.average_video_latency_ms = video_stats.average_latency_ms;
+    }
+
     if (engine->audio_renderer) {
         mirrly_wasapi_audio_renderer_close(engine->audio_renderer);
+    }
+
+    if (engine->video_decoder_initialized) {
+        sc_decoder_destroy(&engine->video_decoder);
+        engine->video_decoder_initialized = false;
+    }
+
+    if (engine->audio_decoder_initialized) {
+        sc_decoder_destroy(&engine->audio_decoder);
+        engine->audio_decoder_initialized = false;
     }
 
     if (engine->recorder_initialized) {
@@ -1455,6 +1579,13 @@ mirrly_headless_engine_get_stats(struct mirrly_headless_engine* engine,
                                  mirrly_session_stats* out_stats) {
     if (!engine || !out_stats) {
         return MIRRLY_RESULT_INVALID_ARGUMENT;
+    }
+
+    if (engine->renderer) {
+        struct mirrly_d3d11_renderer_stats video_stats;
+        mirrly_d3d11_renderer_get_stats(engine->renderer, &video_stats);
+        engine->stats.video_frames_rendered = video_stats.frames_rendered;
+        engine->stats.average_video_latency_ms = video_stats.average_latency_ms;
     }
 
     if (engine->audio_renderer) {

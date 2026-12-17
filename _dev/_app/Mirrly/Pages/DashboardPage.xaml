@@ -12,161 +12,190 @@
         x:Name="PageScrollViewer"
         VerticalScrollBarVisibility="Auto"
         ViewChanged="PageScrollViewer_ViewChanged">
-        <StackPanel Padding="{StaticResource PagePadding}" Spacing="20">
+        <StackPanel Padding="{StaticResource PagePadding}" Spacing="14">
 
-            <Grid ColumnSpacing="16">
+            <!-- Compact Hub Status Strip -->
+            <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <StackPanel Spacing="3">
-                    <TextBlock Text="Хаб" Style="{StaticResource MirrlyTextLargeStyle}" />
+                <StackPanel Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Text="Рабочий хаб" Style="{StaticResource PremiumPageTitleStyle}" />
                     <TextBlock
                         x:Name="OverallStatusText"
-                        Text="ADB проверяет подключенные Android-устройства..."
-                        Style="{StaticResource MirrlyTextSmallStyle}"
-                        TextWrapping="Wrap" />
+                        Text="ADB проверяет подключённые устройства..."
+                        Style="{StaticResource PremiumSubtitleStyle}" />
                 </StackPanel>
 
-                <Button
-                    x:Name="DevicesSensitiveToggleButton"
-                    Grid.Column="1"
-                    Padding="10,6"
-                    Margin="0,0,8,0"
-                    Visibility="Collapsed"
-                    Click="ToggleSensitiveButton_Click">
-                    <FontIcon x:Name="DevicesSensitiveToggleIcon" Glyph="&#xE890;" />
-                </Button>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Button
+                        x:Name="ConnectUsbButton"
+                        Padding="12,7"
+                        Click="ConnectUsbButton_Click"
+                        AutomationProperties.Name="Подключить телефон по USB"
+                        AutomationProperties.AutomationId="ConnectUsbButton"
+                        ToolTipService.ToolTip="Найти и переподключить телефон по USB">
+                        <StackPanel Orientation="Horizontal" Spacing="7">
+                            <FontIcon Glyph="&#xE88E;" FontSize="13" Foreground="{StaticResource MirrlyAccentBrush}" />
+                            <TextBlock Text="Подключить USB" FontSize="12.5" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Button>
 
+                    <Button
+                        x:Name="RefreshDevicesButton"
+                        Width="34"
+                        Height="32"
+                        Padding="0"
+                        Click="RefreshButton_Click"
+                        AutomationProperties.Name="Обновить список устройств"
+                        AutomationProperties.AutomationId="RefreshDevicesButton"
+                        ToolTipService.ToolTip="Обновить список устройств">
+                        <FontIcon x:Name="RefreshDevicesIcon" Glyph="&#xE72C;" FontSize="13" />
+                    </Button>
+                </StackPanel>
             </Grid>
 
-            <Grid x:Name="DashboardLayoutGrid" ColumnSpacing="20">
+            <!-- Main Two / Three Column Workspace -->
+            <Grid x:Name="DashboardLayoutGrid" ColumnSpacing="16">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition x:Name="ControlColumnDefinition" Width="360" />
+                    <ColumnDefinition x:Name="ControlColumnDefinition" Width="332" />
                     <ColumnDefinition x:Name="PhoneColumnDefinition" Width="0" />
                 </Grid.ColumnDefinitions>
 
-                <StackPanel Spacing="16">
-                    <Border Style="{StaticResource GlassCardStyle}" Padding="18">
-                        <StackPanel Spacing="14">
-                            <StackPanel Spacing="3">
-                                <TextBlock Text="Android-устройства" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                                <TextBlock
-                                    Text="Выберите телефон, который ADB видит по USB или Wi-Fi. После выбора справа становятся доступны профили запуска."
-                                    Style="{StaticResource MirrlyTextSmallStyle}"
-                                    TextWrapping="WrapWholeWords" />
-                            </StackPanel>
+                <!-- Left Column: Devices + Compact Launch Log -->
+                <StackPanel Spacing="14">
+                    <Border Style="{StaticResource MirrlyCompactCardStyle}">
+                        <StackPanel Spacing="10">
+                            <Grid>
+                                <TextBlock Text="УСТРОЙСТВА" Style="{StaticResource MirrlySectionLabelStyle}" VerticalAlignment="Center" />
+                            </Grid>
+
+                            <InfoBar
+                                x:Name="UsbHintInfoBar"
+                                IsOpen="True"
+                                IsClosable="False"
+                                Visibility="Collapsed" />
+
+                            <Border
+                                x:Name="DashboardDevicesEmptyState"
+                                Padding="16,22"
+                                CornerRadius="10"
+                                BorderThickness="1"
+                                BorderBrush="{StaticResource MirrlyHairlineBrush}"
+                                Background="#0F141C"
+                                Visibility="Visible">
+                                <StackPanel Spacing="8" HorizontalAlignment="Center">
+                                    <FontIcon Glyph="&#xE8EA;" FontSize="22" Foreground="{StaticResource MirrlyTextMutedBrush}" HorizontalAlignment="Center" />
+                                    <TextBlock
+                                        Text="Подключённых устройств нет"
+                                        Style="{StaticResource MirrlyTextMediumStyle}"
+                                        FontWeight="SemiBold"
+                                        HorizontalAlignment="Center" />
+                                    <TextBlock
+                                        Text="Подключите телефон по кабелю USB с отладкой или свяжите его по Wi‑Fi."
+                                        Style="{StaticResource MirrlyTextSmallStyle}"
+                                        TextAlignment="Center"
+                                        TextWrapping="Wrap"
+                                        MaxWidth="320" />
+                                    <Button
+                                        x:Name="GoToWifiHubButton"
+                                        Click="GoToWifiHubButton_Click"
+                                        HorizontalAlignment="Center"
+                                        Margin="0,2,0,0"
+                                        Padding="12,6"
+                                        AutomationProperties.Name="Открыть Wi-Fi Хаб">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <FontIcon Glyph="&#xE701;" FontSize="12" Foreground="{StaticResource MirrlyAccentBrush}" />
+                                            <TextBlock Text="Открыть Wi‑Fi Хаб" FontSize="12" />
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </Border>
 
                             <ListView
                                 x:Name="DevicesListView"
                                 SelectionMode="Single"
                                 SelectionChanged="DevicesListView_SelectionChanged"
                                 Style="{StaticResource PremiumListViewStyle}"
-                                MinHeight="260">
+                                Visibility="Collapsed"
+                                MinHeight="0">
                                 <ListView.ItemTemplate>
                                     <DataTemplate x:DataType="models:DeviceInfo">
-                                        <Border
-                                            Margin="0,5"
-                                            Padding="14"
-                                            CornerRadius="10"
-                                            BorderThickness="1"
-                                            BorderBrush="{ThemeResource SystemControlBackgroundBaseLowBrush}"
-                                            Background="Transparent">
-                                            <Grid ColumnSpacing="14">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="Auto" />
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                </Grid.ColumnDefinitions>
+                                        <Grid Padding="12,10" ColumnSpacing="12">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
 
-                                                <Grid Width="40" Height="40">
-                                                    <Border
-                                                        CornerRadius="10"
-                                                        BorderThickness="1"
-                                                        BorderBrush="#26D8D0C0"
-                                                        Background="#0FFFFFFF" />
-                                                    <Border
-                                                        Margin="1"
-                                                        CornerRadius="9"
-                                                        BorderThickness="1"
-                                                        BorderBrush="#143A362F"
-                                                        Background="Transparent" />
-                                                    <Viewbox Width="21" Height="21" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                        <Canvas Width="24" Height="24">
-                                                            <Path
-                                                                Data="M8.2,4.5 L15.8,4.5 C16.55,4.5 17.1,5.05 17.1,5.8 L17.1,18.2 C17.1,18.95 16.55,19.5 15.8,19.5 L8.2,19.5 C7.45,19.5 6.9,18.95 6.9,18.2 L6.9,5.8 C6.9,5.05 7.45,4.5 8.2,4.5 Z"
-                                                                Fill="Transparent"
-                                                                Stroke="{StaticResource BrandIndigoBrush}"
-                                                                StrokeThickness="1.45"
-                                                                StrokeLineJoin="Round"
-                                                                StrokeStartLineCap="Round"
-                                                                StrokeEndLineCap="Round" />
-                                                            <Path
-                                                                Data="M10.35,16.6 L13.65,16.6"
-                                                                Stroke="{StaticResource BrandIndigoBrush}"
-                                                                StrokeThickness="1.35"
-                                                                StrokeStartLineCap="Round"
-                                                                StrokeEndLineCap="Round" />
-                                                        </Canvas>
-                                                    </Viewbox>
-                                                    <Ellipse
-                                                        Width="10"
-                                                        Height="10"
-                                                        HorizontalAlignment="Right"
-                                                        VerticalAlignment="Bottom"
-                                                        Margin="0,0,2,2"
-                                                        Fill="#1FC0B49F" />
-                                                    <Ellipse
-                                                        Width="6"
-                                                        Height="6"
-                                                        HorizontalAlignment="Right"
-                                                        VerticalAlignment="Bottom"
-                                                        Margin="0,0,4,4"
-                                                        Fill="{StaticResource DeviceActiveBrush}" />
-                                                </Grid>
-
-                                                <StackPanel Grid.Column="1" Spacing="5" VerticalAlignment="Center">
-                                                    <TextBlock
-                                                        Text="{Binding FriendlyModelName}"
-                                                        Style="{StaticResource MirrlyTextMediumStyle}"
-                                                        FontWeight="SemiBold"
-                                                        TextTrimming="CharacterEllipsis" />
-                                                    <TextBlock
-                                                        Text="{Binding DisplaySubtitlePrivacyAware}"
-                                                        Style="{StaticResource MirrlyTextSmallStyle}"
-                                                        TextTrimming="CharacterEllipsis" />
-                                                </StackPanel>
-
-                                                <StackPanel Grid.Column="2" Spacing="6" VerticalAlignment="Center">
-                                                    <Border
-                                                        Padding="9,3"
-                                                        CornerRadius="8"
-                                                        BorderThickness="1"
-                                                        BorderBrush="{ThemeResource SystemControlBackgroundBaseLowBrush}"
-                                                        Background="Transparent">
-                                                        <TextBlock
-                                                            Text="{Binding StatusLabel}"
-                                                            Style="{StaticResource MirrlyTextSmallStyle}"
-                                                            FontWeight="SemiBold" />
-                                                    </Border>
-                                                    <TextBlock
-                                                        Text="{Binding TransportLabel}"
-                                                        Style="{StaticResource MirrlyTextSmallStyle}"
-                                                        HorizontalAlignment="Right" />
-                                                </StackPanel>
+                                            <Grid Width="34" Height="34">
+                                                <Border
+                                                    CornerRadius="8"
+                                                    BorderThickness="1"
+                                                    BorderBrush="{StaticResource MirrlyAccentBorderBrush}"
+                                                    Background="{StaticResource MirrlyAccentTintBrush}" />
+                                                <FontIcon
+                                                    Glyph="&#xE8EA;"
+                                                    FontSize="16"
+                                                    Foreground="{StaticResource MirrlyAccentBrush}"
+                                                    HorizontalAlignment="Center"
+                                                    VerticalAlignment="Center" />
+                                                <Ellipse
+                                                    Width="7"
+                                                    Height="7"
+                                                    HorizontalAlignment="Right"
+                                                    VerticalAlignment="Bottom"
+                                                    Margin="0,0,-1,-1"
+                                                    Stroke="#151B25"
+                                                    StrokeThickness="1.5"
+                                                    Fill="{StaticResource DeviceActiveBrush}" />
                                             </Grid>
-                                        </Border>
+
+                                            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                                <TextBlock
+                                                    Text="{Binding FriendlyModelName}"
+                                                    Style="{StaticResource MirrlyTextMediumStyle}"
+                                                    FontWeight="SemiBold"
+                                                    TextTrimming="CharacterEllipsis" />
+                                                <TextBlock
+                                                    Text="{Binding DisplaySubtitlePrivacyAware}"
+                                                    Style="{StaticResource MirrlyTextSmallStyle}"
+                                                    TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+
+                                            <StackPanel Grid.Column="2" Spacing="3" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                                <Border
+                                                    Padding="8,2"
+                                                    CornerRadius="6"
+                                                    BorderThickness="1"
+                                                    BorderBrush="#2C5E4B"
+                                                    Background="{StaticResource DeviceActiveTintBrush}">
+                                                    <TextBlock
+                                                        Text="{Binding StatusLabel}"
+                                                        FontSize="11"
+                                                        FontWeight="SemiBold"
+                                                        Foreground="{StaticResource DeviceActiveBrush}" />
+                                                </Border>
+                                                <TextBlock
+                                                    Text="{Binding TransportLabel}"
+                                                    FontSize="11"
+                                                    Foreground="{StaticResource MirrlyTextMutedBrush}"
+                                                    HorizontalAlignment="Right" />
+                                            </StackPanel>
+                                        </Grid>
                                     </DataTemplate>
                                 </ListView.ItemTemplate>
                             </ListView>
                         </StackPanel>
                     </Border>
 
-                    <Border Style="{StaticResource GlassCardStyle}" Padding="16">
-                        <StackPanel Spacing="12">
-                            <Grid ColumnSpacing="12">
+                    <!-- Compact Collapsible Launch Log -->
+                    <Border Style="{StaticResource MirrlyCompactCardStyle}">
+                        <StackPanel Spacing="10">
+                            <Grid ColumnSpacing="8">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
@@ -176,397 +205,357 @@
                                 </Grid.ColumnDefinitions>
 
                                 <FontIcon
-                                    Glyph="&#xE9D9;"
-                                    FontSize="18"
-                                    Opacity="0.58"
-                                    VerticalAlignment="Top"
-                                    Margin="0,3,0,0" />
+                                    Glyph="&#xE756;"
+                                    FontSize="14"
+                                    Foreground="{StaticResource MirrlyAccentBrush}"
+                                    VerticalAlignment="Center" />
 
-                                <StackPanel Grid.Column="1" Spacing="2">
-                                    <TextBlock Text="Журнал запуска" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
+                                <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                    <TextBlock Text="ЖУРНАЛ ЗАПУСКА" Style="{StaticResource MirrlySectionLabelStyle}" />
                                     <TextBlock
                                         x:Name="LaunchConsoleStatusText"
-                                        Text="После первой попытки запуска здесь появится диагностический вывод."
+                                        Text="Готов к запуску"
                                         Style="{StaticResource MirrlyTextSmallStyle}"
-                                        TextWrapping="WrapWholeWords" />
+                                        TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
 
                                 <Button
-                                    x:Name="ConsoleSensitiveToggleButton"
                                     Grid.Column="2"
-                                    Padding="10,6"
-                                    Margin="0,0,8,0"
-                                    Visibility="Collapsed"
-                                    Click="ToggleSensitiveButton_Click">
-                                    <FontIcon x:Name="ConsoleSensitiveToggleIcon" Glyph="&#xE890;" />
+                                    Padding="8,5"
+                                    Click="CopyLaunchConsoleButton_Click"
+                                    ToolTipService.ToolTip="Копировать журнал">
+                                    <FontIcon x:Name="CopyLaunchConsoleIcon" Glyph="&#xE8C8;" FontSize="12" />
                                 </Button>
 
                                 <Button
                                     Grid.Column="3"
-                                    Padding="10,6"
-                                    Margin="0,0,8,0"
-                                    Click="CopyLaunchConsoleButton_Click"
-                                    ToolTipService.ToolTip="Скопировать журнал запуска">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <FontIcon Glyph="&#xE8C8;" FontSize="12" />
-                                        <TextBlock Text="Копировать" Style="{StaticResource MirrlyTextMediumStyle}" />
-                                    </StackPanel>
+                                    Padding="8,5"
+                                    Click="ClearLaunchConsoleButton_Click"
+                                    ToolTipService.ToolTip="Очистить журнал">
+                                    <FontIcon x:Name="ClearLaunchConsoleIcon" Glyph="&#xE74D;" FontSize="12" />
                                 </Button>
 
-                                <Button Grid.Column="4" Padding="10,6" Click="ClearLaunchConsoleButton_Click">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <FontIcon Glyph="&#xE894;" FontSize="12" />
-                                        <TextBlock Text="Очистить" Style="{StaticResource MirrlyTextMediumStyle}" />
-                                    </StackPanel>
+                                <Button
+                                    x:Name="ConsoleExpandToggleButton"
+                                    Grid.Column="4"
+                                    Padding="8,5"
+                                    AutomationProperties.Name="Развернуть или свернуть журнал запуска"
+                                    AutomationProperties.AutomationId="ToggleConsoleButton"
+                                    Click="ConsoleExpandToggleButton_Click"
+                                    ToolTipService.ToolTip="Развернуть или свернуть детали запуска">
+                                    <FontIcon x:Name="ConsoleExpandChevronIcon" Glyph="&#xE70D;" FontSize="11" />
                                 </Button>
                             </Grid>
 
                             <TextBox
                                 x:Name="LaunchConsoleTextBox"
-                                MinHeight="180"
-                                MaxHeight="240"
+                                Visibility="Collapsed"
+                                MinHeight="120"
+                                MaxHeight="190"
                                 AcceptsReturn="True"
                                 IsReadOnly="True"
                                 IsSpellCheckEnabled="False"
                                 TextWrapping="Wrap"
                                 FontFamily="Cascadia Mono"
-                                PlaceholderText="Здесь появится native launch transcript и первые строки диагностики." />
-                        </StackPanel>
-                    </Border>
-
-                    <Border
-                        x:Name="PhoneSessionSummaryCard"
-                        Style="{StaticResource GlassCardStyle}"
-                        Padding="16"
-                        Visibility="Collapsed">
-                        <StackPanel Spacing="4">
-                            <TextBlock
-                                x:Name="PhoneSessionSummaryTitleText"
-                                Text="Экран телефона"
-                                Style="{StaticResource MirrlyTextMediumStyle}"
-                                FontWeight="SemiBold" />
-                            <TextBlock
-                                x:Name="PhoneSessionSummaryStatusText"
-                                Text="После запуска Mirrly покажет здесь режим трансляции."
-                                Style="{StaticResource MirrlyTextSmallStyle}"
-                                TextWrapping="Wrap" />
-                            <TextBlock
-                                x:Name="PhoneSessionSummaryMetricsText"
-                                Text="Размер и плотность экрана появятся после чтения ADB."
-                                Style="{StaticResource MirrlyTextSmallStyle}"
-                                Opacity="0.8"
-                                TextWrapping="Wrap" />
+                                FontSize="11.5"
+                                Style="{StaticResource PremiumTextBoxStyle}"
+                                PlaceholderText="Подробности запуска появятся после старта профиля." />
                         </StackPanel>
                     </Border>
                 </StackPanel>
 
-                <StackPanel x:Name="ControlPanel" Grid.Column="1" Spacing="16">
-                    <Border x:Name="ActiveSessionCard" Style="{StaticResource GlassCardStyle}" Padding="16" Visibility="Collapsed">
-                        <StackPanel Spacing="12">
-                            <Grid ColumnSpacing="12">
+                <!-- Middle Column: Active Detached Session + Launch Profiles -->
+                <StackPanel x:Name="ControlPanel" Grid.Column="1" Spacing="12">
+                    <Border x:Name="ActiveSessionCard" Style="{StaticResource MirrlyCompactCardStyle}" Visibility="Collapsed">
+                        <StackPanel Spacing="10">
+                            <Grid ColumnSpacing="10">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <Ellipse Width="9" Height="9" Fill="{StaticResource DeviceActiveBrush}" VerticalAlignment="Top" Margin="0,5,0,0" />
+
+                                <StackPanel Grid.Column="1" Spacing="2">
+                                    <TextBlock x:Name="ActiveSessionTitleText" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
+                                    <TextBlock x:Name="ActiveSessionDetailsText" Style="{StaticResource MirrlyTextSmallStyle}" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
 
-                                <FontIcon Glyph="&#xE8EA;" FontSize="24" Foreground="{StaticResource DeviceActiveBrush}" VerticalAlignment="Top" />
-
-                                <StackPanel Grid.Column="1" Spacing="4">
-                                    <TextBlock Text="Окно телефона" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                                    <TextBlock x:Name="ActiveSessionTitleText" Style="{StaticResource MirrlyTextMediumStyle}" />
-                                    <TextBlock x:Name="ActiveSessionDetailsText" Style="{StaticResource MirrlyTextSmallStyle}" />
-                                </StackPanel>
+                                <Button
+                                    x:Name="EmbedActiveSessionButton"
+                                    Grid.Column="0"
+                                    HorizontalAlignment="Stretch"
+                                    Padding="8,6"
+                                    Style="{StaticResource PremiumAccentButtonStyle}"
+                                    Click="EmbedPhoneWindowButton_Click">
+                                    <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+                                        <FontIcon Glyph="&#xE8EA;" FontSize="12" />
+                                        <TextBlock Text="В хаб" FontSize="12" />
+                                    </StackPanel>
+                                </Button>
 
                                 <Button
-                                    x:Name="ActiveSessionSensitiveToggleButton"
+                                    Grid.Column="1"
+                                    HorizontalAlignment="Stretch"
+                                    Padding="8,6"
+                                    Click="BringActiveSessionButton_Click">
+                                    <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+                                        <FontIcon Glyph="&#xE740;" FontSize="12" />
+                                        <TextBlock Text="Показать" FontSize="12" />
+                                    </StackPanel>
+                                </Button>
+
+                                <Button
                                     Grid.Column="2"
                                     Padding="10,6"
-                                    VerticalAlignment="Top"
-                                    Visibility="Collapsed"
-                                    Click="ToggleSensitiveButton_Click">
-                                    <FontIcon x:Name="ActiveSessionSensitiveToggleIcon" Glyph="&#xE890;" />
+                                    Style="{StaticResource MirrlyDangerButtonStyle}"
+                                    Click="CloseActiveSessionButton_Click"
+                                    ToolTipService.ToolTip="Остановить трансляцию">
+                                    <FontIcon Glyph="&#xE711;" FontSize="12" />
                                 </Button>
                             </Grid>
-
-                            <CommandBar
-                                Background="Transparent"
-                                DefaultLabelPosition="Right"
-                                IsDynamicOverflowEnabled="False"
-                                HorizontalAlignment="Left">
-                                <AppBarButton Label="Вернуть" Click="BringActiveSessionButton_Click">
-                                    <AppBarButton.Icon>
-                                        <FontIcon Glyph="&#xE740;" />
-                                    </AppBarButton.Icon>
-                                </AppBarButton>
-                                <AppBarButton Label="Отдельно" Click="OpenDetachedPhoneWindowButton_Click">
-                                    <AppBarButton.Icon>
-                                        <FontIcon Glyph="&#xE7F4;" />
-                                    </AppBarButton.Icon>
-                                </AppBarButton>
-                                <AppBarButton
-                                    x:Name="EmbedActiveSessionButton"
-                                    Label="На главную"
-                                    Visibility="Collapsed"
-                                    Click="EmbedPhoneWindowButton_Click">
-                                    <AppBarButton.Icon>
-                                        <FontIcon Glyph="&#xE8EA;" />
-                                    </AppBarButton.Icon>
-                                </AppBarButton>
-                                <AppBarButton Label="Закрыть" Click="CloseActiveSessionButton_Click">
-                                    <AppBarButton.Icon>
-                                        <FontIcon Glyph="&#xE711;" />
-                                    </AppBarButton.Icon>
-                                </AppBarButton>
-                            </CommandBar>
                         </StackPanel>
                     </Border>
 
-                    <TextBlock x:Name="ControlPanelTitle" Text="Запуск" Style="{StaticResource MirrlyTextLargeStyle}" />
-
-                    <Border x:Name="SelectedDeviceCard" Style="{StaticResource GlassCardStyle}" Padding="16" Visibility="Collapsed">
-                        <Grid ColumnSpacing="14">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-
-                            <Border
-                                Width="36"
-                                Height="36"
-                                CornerRadius="8"
-                                BorderThickness="1"
-                                BorderBrush="{ThemeResource SystemControlBackgroundBaseLowBrush}"
-                                Background="Transparent">
-                                <FontIcon Glyph="&#xE946;" FontSize="18" Opacity="0.72" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            </Border>
-
-                            <StackPanel Grid.Column="1" Spacing="4">
-                                <TextBlock x:Name="CurrentDeviceText" Text="Устройство не выбрано" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                                <TextBlock x:Name="SelectedDeviceLine2Text" Text="Выберите Android-телефон слева." Style="{StaticResource MirrlyTextSmallStyle}" TextTrimming="CharacterEllipsis" />
-                                <TextBlock x:Name="SelectedDeviceLine3Text" Text="ADB-подключение откроет запуск профилей и снимки." Style="{StaticResource MirrlyTextSmallStyle}" />
+                    <!-- Compact Profile Launcher Card -->
+                    <Border x:Name="LaunchCard" Style="{StaticResource MirrlyCompactCardStyle}">
+                        <StackPanel Spacing="10">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="ПРОФИЛИ ЗАПУСКА" Style="{StaticResource MirrlySectionLabelStyle}" />
+                                <TextBlock
+                                    x:Name="CurrentDeviceText"
+                                    Text="Устройство не выбрано"
+                                    Style="{StaticResource MirrlyTextMediumStyle}"
+                                    FontWeight="SemiBold"
+                                    TextTrimming="CharacterEllipsis" />
+                                <TextBlock
+                                    x:Name="SelectedDeviceLine2Text"
+                                    Text="Выберите телефон слева"
+                                    Style="{StaticResource MirrlyTextSmallStyle}"
+                                    TextTrimming="CharacterEllipsis" />
                             </StackPanel>
 
-                            <Button
-                                x:Name="SelectionSensitiveToggleButton"
-                                Grid.Column="2"
-                                Padding="10,6"
-                                VerticalAlignment="Top"
-                                Visibility="Collapsed"
-                                Click="ToggleSensitiveButton_Click">
-                                <FontIcon x:Name="SelectionSensitiveToggleIcon" Glyph="&#xE890;" />
-                            </Button>
-                        </Grid>
-                    </Border>
-
-                    <Border x:Name="LaunchCard" Style="{StaticResource GlassCardStyle}" Padding="16">
-                        <StackPanel Spacing="12">
-                            <StackPanel Spacing="4">
-                                <TextBlock Text="Профили" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                                <TextBlock Text="Выберите режим под текущий Android-телефон." Style="{StaticResource MirrlyTextSmallStyle}" TextWrapping="WrapWholeWords" />
-                            </StackPanel>
+                            <Border Style="{StaticResource MirrlyHairlineStyle}" />
 
                             <Button
                                 x:Name="LaunchStandardBtn"
                                 HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Stretch"
+                                Style="{StaticResource PremiumAccentButtonStyle}"
+                                Padding="12,10"
                                 AutomationProperties.Name="Запустить профиль Баланс"
                                 AutomationProperties.AutomationId="LaunchStandardButton"
-                                Style="{StaticResource PremiumAccentButtonStyle}"
-                                Padding="16"
-                                HorizontalContentAlignment="Stretch"
                                 Click="LaunchStandardButton_Click">
-                                <Grid ColumnSpacing="14" HorizontalAlignment="Stretch">
+                                <Grid ColumnSpacing="10">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="30" />
+                                        <ColumnDefinition Width="24" />
                                         <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <Border Width="30" Height="30" Background="Transparent">
-                                        <FontIcon Glyph="&#xE768;" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </Border>
-                                    <StackPanel Grid.Column="1" Spacing="2">
-                                        <TextBlock x:Name="LaunchStandardText" Text="Баланс" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                                        <TextBlock Text="Обычный запуск: качество и стабильность." Style="{StaticResource MirrlyTextSmallStyle}" />
+                                    <FontIcon Glyph="&#xE768;" FontSize="16" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="1" Spacing="1">
+                                        <TextBlock x:Name="LaunchStandardText" Text="Баланс" FontSize="13.5" FontWeight="SemiBold" />
+                                        <TextBlock x:Name="LaunchStandardMetaText" Text="H.264 · 60 FPS · 10 Мбит/с" FontSize="11.5" Opacity="0.78" />
                                     </StackPanel>
+                                    <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="11" Opacity="0.7" VerticalAlignment="Center" />
                                 </Grid>
                             </Button>
 
                             <Button
                                 x:Name="LaunchMaxQualityBtn"
                                 HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Stretch"
+                                Padding="12,10"
                                 AutomationProperties.Name="Запустить профиль Максимальное качество"
                                 AutomationProperties.AutomationId="LaunchMaxQualityButton"
-                                Padding="16"
-                                HorizontalContentAlignment="Stretch"
                                 Click="LaunchMaxQualityButton_Click">
-                                <Grid ColumnSpacing="14" HorizontalAlignment="Stretch">
+                                <Grid ColumnSpacing="10">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="30" />
+                                        <ColumnDefinition Width="24" />
                                         <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <Border Width="30" Height="30" Background="Transparent">
-                                        <FontIcon Glyph="&#xE7FC;" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </Border>
-                                    <StackPanel Grid.Column="1" Spacing="2">
-                                        <TextBlock Text="Максимальное качество" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                                        <TextBlock Text="Чище картинка, выше нагрузка на поток." Style="{StaticResource MirrlyTextSmallStyle}" />
+                                    <FontIcon Glyph="&#xE7FC;" FontSize="16" Foreground="{StaticResource MirrlyAccentBrush}" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="1" Spacing="1">
+                                        <TextBlock Text="Макс. качество" FontSize="13.5" FontWeight="SemiBold" />
+                                        <TextBlock x:Name="LaunchMaxQualityMetaText" Text="H.265 · 120 FPS · 24 Мбит/с" FontSize="11.5" Foreground="{StaticResource MirrlyTextSecondaryBrush}" />
                                     </StackPanel>
+                                    <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="11" Foreground="{StaticResource MirrlyTextMutedBrush}" VerticalAlignment="Center" />
                                 </Grid>
                             </Button>
 
                             <Button
                                 x:Name="LaunchLowLatencyBtn"
                                 HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Stretch"
+                                Padding="12,10"
                                 AutomationProperties.Name="Запустить профиль Низкая задержка"
                                 AutomationProperties.AutomationId="LaunchLowLatencyButton"
-                                Padding="16"
-                                HorizontalContentAlignment="Stretch"
                                 Click="LaunchLowLatencyButton_Click">
-                                <Grid ColumnSpacing="14" HorizontalAlignment="Stretch">
+                                <Grid ColumnSpacing="10">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="30" />
+                                        <ColumnDefinition Width="24" />
                                         <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <Border Width="30" Height="30" Background="Transparent">
-                                        <FontIcon Glyph="&#xE945;" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </Border>
-                                    <StackPanel Grid.Column="1" Spacing="2">
-                                        <TextBlock Text="Низкая задержка" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                                        <TextBlock Text="Быстрее отклик, меньше буферизации." Style="{StaticResource MirrlyTextSmallStyle}" />
+                                    <FontIcon Glyph="&#xE945;" FontSize="16" Foreground="{StaticResource DeviceActiveBrush}" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="1" Spacing="1">
+                                        <TextBlock Text="Низкая задержка" FontSize="13.5" FontWeight="SemiBold" />
+                                        <TextBlock x:Name="LaunchLowLatencyMetaText" Text="H.265 · 120 FPS · 6 Мбит/с" FontSize="11.5" Foreground="{StaticResource MirrlyTextSecondaryBrush}" />
                                     </StackPanel>
+                                    <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="11" Foreground="{StaticResource MirrlyTextMutedBrush}" VerticalAlignment="Center" />
                                 </Grid>
                             </Button>
-                        </StackPanel>
-                    </Border>
 
-                    <TextBlock x:Name="QuickActionsTitle" Text="Быстрые действия" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" Margin="0,8,0,0" Visibility="Collapsed" />
-                    <Border x:Name="QuickActionsCard" Style="{StaticResource GlassCardStyle}" Padding="16" Visibility="Collapsed">
-                        <StackPanel Spacing="12">
+                            <Border Style="{StaticResource MirrlyHairlineStyle}" />
+
                             <Button
                                 x:Name="CaptureScreenshotBtn"
                                 HorizontalAlignment="Stretch"
-                                Padding="14"
+                                Padding="10,8"
                                 Click="CaptureScreenshotButton_Click"
                                 AutomationProperties.Name="Сделать снимок экрана"
                                 AutomationProperties.AutomationId="CaptureScreenshotButton">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <FontIcon Glyph="&#xE722;" />
-                                    <TextBlock x:Name="CaptureScreenshotText" Text="Сделать снимок" Style="{StaticResource MirrlyTextMediumStyle}" />
+                                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                                    <FontIcon x:Name="CaptureScreenshotIcon" Glyph="&#xE722;" FontSize="13" />
+                                    <TextBlock x:Name="CaptureScreenshotText" Text="Снимок экрана" FontSize="12.5" />
                                 </StackPanel>
                             </Button>
                         </StackPanel>
                     </Border>
+                </StackPanel>
 
-                    <Border x:Name="PrivacyTipCard" Style="{StaticResource GlassCardStyle}" Padding="16">
-                        <Grid ColumnSpacing="14">
+                <!-- Right Column: Redesigned Embedded Phone Preview Shell -->
+                <Border
+                    x:Name="PhonePreviewCard"
+                    Grid.Column="2"
+                    Background="{StaticResource MirrlyChromeBgBrush}"
+                    BorderBrush="#242E40"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Padding="0"
+                    HorizontalAlignment="Left"
+                    Visibility="Collapsed">
+
+                    <Grid RowSpacing="0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="36" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="36" />
+                        </Grid.RowDefinitions>
+
+                        <!-- Dark Embedded Preview Top Toolbar -->
+                        <Grid
+                            Grid.Row="0"
+                            Padding="10,0,6,0"
+                            BorderBrush="#1E2634"
+                            BorderThickness="0,0,0,1">
                             <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
 
-                            <StackPanel Spacing="4">
-                                <TextBlock Text="Приватность" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
+                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <Ellipse x:Name="EmbeddedPreviewLiveDot" Width="7" Height="7" Fill="{StaticResource DeviceActiveBrush}" />
                                 <TextBlock
-                                    Text="Mirrly скрывает ADB serial, IP и другие чувствительные данные по умолчанию."
-                                    Style="{StaticResource MirrlyTextSmallStyle}" />
+                                    x:Name="EmbeddedPreviewBadgeText"
+                                    Text="ЭКРАН"
+                                    FontSize="10.5"
+                                    FontFamily="Cascadia Mono"
+                                    FontWeight="SemiBold"
+                                    Foreground="{StaticResource MirrlyTextSecondaryBrush}" />
                             </StackPanel>
 
-                            <Button
-                                x:Name="PrivacyTipSensitiveToggleButton"
-                                Grid.Column="1"
-                                Padding="10,6"
-                                VerticalAlignment="Top"
-                                Click="ToggleSensitiveButton_Click"
-                                ToolTipService.ToolTip="Показать или скрыть личные данные">
-                                <FontIcon x:Name="PrivacyTipSensitiveToggleIcon" Glyph="&#xE890;" />
-                            </Button>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                                <Button
+                                    x:Name="EmbedPhoneWindowButton"
+                                    Width="28"
+                                    Height="26"
+                                    Padding="0"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    CornerRadius="6"
+                                    Visibility="Collapsed"
+                                    Click="EmbedPhoneWindowButton_Click"
+                                    ToolTipService.ToolTip="Вернуть экран на главную"
+                                    AutomationProperties.Name="Вернуть экран на главную"
+                                    AutomationProperties.AutomationId="EmbedPhoneWindowButton">
+                                    <FontIcon Glyph="&#xE8EA;" FontSize="12" />
+                                </Button>
+                                <Button
+                                    x:Name="OpenDetachedPhoneWindowButton"
+                                    Width="28"
+                                    Height="26"
+                                    Padding="0"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    CornerRadius="6"
+                                    Click="OpenDetachedPhoneWindowButton_Click"
+                                    ToolTipService.ToolTip="Открыть в отдельном окне"
+                                    AutomationProperties.Name="Открыть экран отдельно"
+                                    AutomationProperties.AutomationId="OpenDetachedPhoneWindowButton">
+                                    <FontIcon Glyph="&#xE7F4;" FontSize="12" />
+                                </Button>
+                                <Button
+                                    x:Name="TopCaptureScreenshotButton"
+                                    Width="28"
+                                    Height="26"
+                                    Padding="0"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    CornerRadius="6"
+                                    Click="CaptureScreenshotButton_Click"
+                                    ToolTipService.ToolTip="Быстрый снимок экрана">
+                                    <FontIcon x:Name="TopCaptureScreenshotIcon" Glyph="&#xE722;" FontSize="12" />
+                                </Button>
+                                <Button
+                                    x:Name="TopTogglePhoneDisplayButton"
+                                    Width="28"
+                                    Height="26"
+                                    Padding="0"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    CornerRadius="6"
+                                    Click="TogglePhoneScreenButton_Click"
+                                    ToolTipService.ToolTip="Погасить экран телефона">
+                                    <FontIcon x:Name="TopTogglePhoneDisplayIcon" Glyph="&#xE7E8;" FontSize="12" />
+                                </Button>
+                                <Button
+                                    Width="28"
+                                    Height="26"
+                                    Padding="0"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    CornerRadius="6"
+                                    Click="CloseActiveSessionButton_Click"
+                                    ToolTipService.ToolTip="Остановить трансляцию">
+                                    <FontIcon Glyph="&#xE711;" FontSize="11.5" Foreground="{StaticResource SystemFillColorCriticalBrush}" />
+                                </Button>
+                            </StackPanel>
                         </Grid>
-                    </Border>
-                </StackPanel>
 
-                <Border
-                    x:Name="PhonePreviewCard"
-                    Grid.Column="2"
-                    Style="{StaticResource GlassCardStyle}"
-                    Padding="8"
-                    HorizontalAlignment="Left"
-                    Visibility="Collapsed"
-                    Opacity="0">
-                    <Border.RenderTransform>
-                        <TranslateTransform x:Name="PhonePreviewCardTranslateTransform" Y="18" />
-                    </Border.RenderTransform>
-
-                    <Grid RowSpacing="6">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-
-                        <CommandBar
-                            Background="Transparent"
-                            DefaultLabelPosition="Collapsed"
-                            IsDynamicOverflowEnabled="False"
-                            HorizontalAlignment="Right">
-                            <AppBarButton
-                                x:Name="EmbedPhoneWindowButton"
-                                Label="На главную"
-                                AutomationProperties.Name="Вернуть экран на главную"
-                                AutomationProperties.AutomationId="EmbedPhoneWindowButton"
-                                Visibility="Collapsed"
-                                Click="EmbedPhoneWindowButton_Click">
-                                <AppBarButton.Icon>
-                                    <FontIcon Glyph="&#xE8EA;" />
-                                </AppBarButton.Icon>
-                            </AppBarButton>
-                            <AppBarButton
-                                x:Name="OpenDetachedPhoneWindowButton"
-                                Label="Отдельно"
-                                AutomationProperties.Name="Открыть экран отдельно"
-                                AutomationProperties.AutomationId="OpenDetachedPhoneWindowButton"
-                                Click="OpenDetachedPhoneWindowButton_Click">
-                                <AppBarButton.Icon>
-                                    <FontIcon Glyph="&#xE7F4;" />
-                                </AppBarButton.Icon>
-                            </AppBarButton>
-                            <AppBarButton
-                                x:Name="TopCaptureScreenshotButton"
-                                Label="Снимок"
-                                Click="CaptureScreenshotButton_Click">
-                                <AppBarButton.Icon>
-                                    <FontIcon Glyph="&#xE722;" />
-                                </AppBarButton.Icon>
-                            </AppBarButton>
-                            <AppBarButton
-                                x:Name="TopTogglePhoneDisplayButton"
-                                Label="Экран"
-                                Click="TogglePhoneScreenButton_Click">
-                                <AppBarButton.Icon>
-                                    <FontIcon x:Name="TopTogglePhoneDisplayIcon" Glyph="&#xE7E8;" />
-                                </AppBarButton.Icon>
-                            </AppBarButton>
-                            <AppBarButton Label="Закрыть" Click="CloseActiveSessionButton_Click">
-                                <AppBarButton.Icon>
-                                    <FontIcon Glyph="&#xE711;" />
-                                </AppBarButton.Icon>
-                            </AppBarButton>
-                        </CommandBar>
-
+                        <!-- Phone Display Viewport -->
                         <Border
                             x:Name="PhoneDeviceShell"
                             Grid.Row="1"
                             HorizontalAlignment="Center"
-                            Background="#080808"
-                            BorderBrush="#2B2B2B"
-                            BorderThickness="1"
-                            CornerRadius="10"
+                            Background="#06080B"
                             Padding="4">
                             <Border
                                 x:Name="PhonePreviewViewport"
-                                Background="#050505"
-                                CornerRadius="6"
-                                Width="294"
-                                Height="654">
+                                Background="#05070A"
+                                CornerRadius="8"
+                                Width="280"
+                                Height="620">
                                 <Grid x:Name="PhonePreviewHost" SizeChanged="PhonePreviewHost_SizeChanged">
                                     <SwapChainPanel
                                         x:Name="NativeVideoSurfacePanel"
@@ -587,63 +576,62 @@
                                         HorizontalAlignment="Center"
                                         VerticalAlignment="Center"
                                         Spacing="10">
-                                        <FontIcon Glyph="&#xE8EA;" FontSize="36" Opacity="0.4" HorizontalAlignment="Center" />
+                                        <FontIcon Glyph="&#xE8EA;" FontSize="30" Foreground="{StaticResource MirrlyTextMutedBrush}" HorizontalAlignment="Center" />
                                         <TextBlock
                                             x:Name="PhonePreviewPlaceholderText"
-                                            Text="Экран телефона появится здесь после успешного запуска."
+                                            Text="Подключение экрана..."
                                             Style="{StaticResource MirrlyTextSmallStyle}"
                                             TextAlignment="Center"
                                             TextWrapping="Wrap"
-                                            MaxWidth="260" />
+                                            MaxWidth="220" />
                                     </StackPanel>
                                 </Grid>
                             </Border>
                         </Border>
 
+                        <!-- Dark Bottom Navigation Dock -->
                         <Border
                             x:Name="PhoneBottomBar"
                             Grid.Row="2"
-                            HorizontalAlignment="Center"
-                            Margin="0,-1,0,0"
-                            Background="#161011"
-                            BorderBrush="#2B2B2B"
-                            BorderThickness="1"
-                            CornerRadius="0,0,10,10"
-                            Padding="8,6">
-                            <Grid ColumnSpacing="8" HorizontalAlignment="Center">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-
+                            Background="{StaticResource MirrlyChromeBgBrush}"
+                            BorderBrush="#1F2735"
+                            BorderThickness="0,1,0,0"
+                            CornerRadius="0,0,14,14">
+                            <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <Button
-                                    Padding="18,8"
+                                    Width="42"
+                                    Height="26"
+                                    Padding="0"
+                                    CornerRadius="6"
                                     Click="PhoneBackButton_Click"
                                     ToolTipService.ToolTip="Назад"
                                     AutomationProperties.Name="Назад"
                                     AutomationProperties.AutomationId="PhoneBackButton">
-                                    <FontIcon Glyph="&#xE72B;" FontSize="16" />
+                                    <FontIcon Glyph="&#xE72B;" FontSize="13" />
                                 </Button>
                                 <Button
-                                    Grid.Column="1"
-                                    Padding="18,8"
+                                    Width="42"
+                                    Height="26"
+                                    Padding="0"
+                                    CornerRadius="6"
                                     Click="PhoneHomeButton_Click"
                                     ToolTipService.ToolTip="Домой"
                                     AutomationProperties.Name="Домой"
                                     AutomationProperties.AutomationId="PhoneHomeButton">
-                                    <FontIcon Glyph="&#xE80F;" FontSize="16" />
+                                    <FontIcon Glyph="&#xE80F;" FontSize="13" />
                                 </Button>
                                 <Button
-                                    Grid.Column="2"
-                                    Padding="18,8"
+                                    Width="42"
+                                    Height="26"
+                                    Padding="0"
+                                    CornerRadius="6"
                                     Click="PhoneAppSwitchButton_Click"
-                                    ToolTipService.ToolTip="Все окна"
+                                    ToolTipService.ToolTip="Недавние приложения"
                                     AutomationProperties.Name="Все окна"
                                     AutomationProperties.AutomationId="PhoneAppSwitchButton">
-                                    <FontIcon Glyph="&#xE8A9;" FontSize="16" />
+                                    <FontIcon Glyph="&#xE73A;" FontSize="13" />
                                 </Button>
-                            </Grid>
+                            </StackPanel>
                         </Border>
                     </Grid>
                 </Border>

@@ -9,6 +9,9 @@
 /_dev/**/bin/
 /_dev/**/obj/
 /_dev/**/publish/
+/_dev/**/publish-unpacked/
+/_dev/_installer/Mirrly.Setup/payload.zip
+/_dev/_installer/Mirrly.Setup/payload_staging/
 /_dev/_native/**/*.dll
 /_dev/_native/**/build/
 /_dev/_native/scrcpy-engine/

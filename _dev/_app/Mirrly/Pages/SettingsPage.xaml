@@ -6,148 +6,246 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <Grid>
-        <NavigationView x:Name="SettingsNav"
-                        PaneDisplayMode="Left"
-                        IsPaneToggleButtonVisible="False"
-                        IsBackButtonVisible="Collapsed"
-                        IsSettingsVisible="False"
-                        SelectionChanged="SettingsNav_SelectionChanged">
+    <Grid Background="{StaticResource MirrlyWindowBgBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
 
-            <NavigationView.PaneHeader>
-                <StackPanel Margin="16,24,16,18" Spacing="4">
-                    <TextBlock Text="Настройки" Style="{StaticResource MirrlyTextLargeStyle}" />
-                    <TextBlock Text="Профили запуска и файлы Mirrly" Style="{StaticResource MirrlyTextSmallStyle}" />
-                </StackPanel>
-            </NavigationView.PaneHeader>
+        <!-- Sticky Top Control Bar + Horizontal Category Strip -->
+        <Border
+            Grid.Row="0"
+            Background="{StaticResource MirrlyChromeBgBrush}"
+            BorderBrush="{StaticResource MirrlyHairlineBrush}"
+            BorderThickness="0,0,0,1"
+            Padding="20,12,20,10">
+            <StackPanel Spacing="10">
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
 
-            <NavigationView.PaneFooter>
-                <StackPanel Margin="12,0,12,12" Spacing="8">
-                    <Button Click="SaveButton_Click" HorizontalAlignment="Stretch" Style="{StaticResource PremiumAccentButtonStyle}">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon Glyph="&#xE74E;" FontSize="14" />
-                            <TextBlock Text="Сохранить" Style="{StaticResource MirrlyTextMediumStyle}" />
-                        </StackPanel>
-                    </Button>
-                    <Button Click="ReloadButton_Click" HorizontalAlignment="Stretch" Background="Transparent" BorderThickness="0">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon Glyph="&#xE72C;" FontSize="14" />
-                            <TextBlock Text="Отменить изменения" Style="{StaticResource MirrlyTextMediumStyle}" />
-                        </StackPanel>
-                    </Button>
-                </StackPanel>
-            </NavigationView.PaneFooter>
-
-            <NavigationView.MenuItems>
-                <NavigationViewItem Content="Профили" Tag="profiles" Icon="Folder" />
-                <NavigationViewItemSeparator />
-                <NavigationViewItem Content="Видео и экран" Tag="video" Icon="Video" />
-                <NavigationViewItem Content="Звук и запись" Tag="audio" Icon="Audio" />
-                <NavigationViewItem Content="Ввод и клавиатура" Tag="input" Icon="Keyboard" />
-                <NavigationViewItem Content="Окно и интерфейс" Tag="window" Icon="DockRight" />
-                <NavigationViewItem Content="Test" Tag="test" Icon="Page" />
-                <NavigationViewItem Content="Для разработчиков" Tag="advanced" Icon="Setting" />
-            </NavigationView.MenuItems>
-
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <StackPanel Padding="{StaticResource PagePadding}" Spacing="24">
-
-                    <StackPanel x:Name="Section_profiles" Spacing="16">
-                        <Border Style="{StaticResource GlassCardStyle}">
-                            <StackPanel Spacing="16">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel VerticalAlignment="Center" Spacing="4">
-                                        <TextBlock Text="Активный профиль" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                                        <TextBlock Text="Выберите, какие настройки запуска менять. Mirrly сохранит только то, что отличается от общего профиля." Style="{StaticResource MirrlyTextSmallStyle}" />
-                                    </StackPanel>
-                                    <ComboBox x:Name="SectionComboBox" Grid.Column="1" MinWidth="250" SelectionChanged="SectionComboBox_SelectionChanged">
-                                        <ComboBoxItem Content="Общие настройки" Tag="global" />
-                                        <ComboBoxItem Content="Баланс" Tag="balance" />
-                                        <ComboBoxItem Content="Максимальное качество" Tag="max-quality" />
-                                        <ComboBoxItem Content="Низкая задержка" Tag="low-latency" />
-                                    </ComboBox>
-                                </Grid>
-
-                                <InfoBar x:Name="SectionHintInfoBar"
-                                         IsOpen="True"
-                                         IsClosable="False"
-                                         Severity="Informational"
-                                          Title="Коротко"
-                                          Message="На экране видны итоговые настройки выбранного профиля с учетом общего раздела." />
-                            </StackPanel>
-                        </Border>
-
-                        <Border Style="{StaticResource GlassCardStyle}">
-                            <StackPanel Spacing="14">
-                                <StackPanel Spacing="4">
-                                    <TextBlock Text="Файлы Mirrly" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                                    <TextBlock Text="Полезно, если нужно открыть рабочую папку или поправить конфиг вручную." Style="{StaticResource MirrlyTextSmallStyle}" />
-                                </StackPanel>
-                                <Grid ColumnSpacing="8">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <Button Click="OpenFolderButton_Click" HorizontalAlignment="Stretch" Padding="12">
-                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                            <FontIcon Glyph="&#xED25;" />
-                                            <TextBlock Text="Рабочая папка" Style="{StaticResource MirrlyTextMediumStyle}" />
-                                        </StackPanel>
-                                    </Button>
-                                    <Button Click="OpenSettingsFileButton_Click" Grid.Column="1" HorizontalAlignment="Stretch" Padding="12">
-                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                            <FontIcon Glyph="&#xE713;" />
-                                            <TextBlock Text="Файл конфига" Style="{StaticResource MirrlyTextMediumStyle}" />
-                                        </StackPanel>
-                                    </Button>
-                                </Grid>
-                            </StackPanel>
-                        </Border>
-
-                        <Border Style="{StaticResource GlassCardStyle}">
-                            <StackPanel Spacing="14">
-                                <StackPanel Spacing="4">
-                                    <TextBlock Text="Снимки экрана" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                                    <TextBlock Text="Mirrly сохраняет сюда все снимки, которые вы делаете с телефона." Style="{StaticResource MirrlyTextSmallStyle}" />
-                                </StackPanel>
-                                <TextBox
-                                    x:Name="ScreenshotCapturesPathTextBox"
-                                    IsReadOnly="True"
-                                    TextWrapping="Wrap"
-                                    PlaceholderText="Путь к папке со снимками появится здесь." />
-                                <Button Click="OpenScreenshotsFolderButton_Click" HorizontalAlignment="Left" Padding="12,8">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <FontIcon Glyph="&#xE838;" />
-                                        <TextBlock Text="Открыть папку снимков" Style="{StaticResource MirrlyTextMediumStyle}" />
-                                    </StackPanel>
-                                </Button>
-                            </StackPanel>
-                        </Border>
+                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <TextBlock Text="Настройки" Style="{StaticResource PremiumPageTitleStyle}" VerticalAlignment="Center" />
+                        <ComboBox
+                            x:Name="SectionComboBox"
+                            MinWidth="215"
+                            SelectionChanged="SectionComboBox_SelectionChanged">
+                            <ComboBoxItem Content="Общие настройки" Tag="global" />
+                            <ComboBoxItem Content="Баланс" Tag="balance" />
+                            <ComboBoxItem Content="Максимальное качество" Tag="max-quality" />
+                            <ComboBoxItem Content="Низкая задержка" Tag="low-latency" />
+                        </ComboBox>
                     </StackPanel>
 
-                    <StackPanel x:Name="Section_video" Spacing="16" Visibility="Collapsed">
-                        <Border Style="{StaticResource GlassCardStyle}">
-                            <StackPanel Spacing="20">
-                                <ToggleSwitch x:Name="EnableVideoToggle" Header="Передавать видео с устройства" />
+                    <TextBlock
+                        x:Name="SectionHintTextBlock"
+                        Grid.Column="1"
+                        Text="Итоговые настройки выбранного профиля."
+                        Style="{StaticResource MirrlyTextSmallStyle}"
+                        VerticalAlignment="Center"
+                        TextTrimming="CharacterEllipsis" />
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button
+                            x:Name="ReloadSettingsButton"
+                            AutomationProperties.Name="Сбросить"
+                            AutomationProperties.AutomationId="ReloadSettingsButton"
+                            Click="ReloadButton_Click"
+                            Padding="11,6">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon x:Name="ReloadSettingsIcon" Glyph="&#xE72C;" FontSize="12" />
+                                <TextBlock Text="Сбросить" FontSize="12.5" />
+                            </StackPanel>
+                        </Button>
+                        <Button
+                            x:Name="SaveSettingsButton"
+                            AutomationProperties.Name="Сохранить"
+                            AutomationProperties.AutomationId="SaveSettingsButton"
+                            Click="SaveButton_Click"
+                            Style="{StaticResource PremiumAccentButtonStyle}"
+                            Padding="14,6">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon x:Name="SaveSettingsIcon" Glyph="&#xE74E;" FontSize="12" />
+                                <TextBlock x:Name="SaveSettingsButtonText" Text="Сохранить" FontSize="12.5" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Horizontal Category Selector Pills -->
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Button
+                        x:Name="NavTab_profiles"
+                        Tag="profiles"
+                        AutomationProperties.Name="Профили"
+                        AutomationProperties.AutomationId="NavTab_profiles"
+                        Click="CategoryTab_Click"
+                        Padding="11,5"
+                        CornerRadius="7">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE8B7;" FontSize="12" />
+                            <TextBlock Text="Профили" FontSize="12.5" />
+                        </StackPanel>
+                    </Button>
+                    <Button
+                        x:Name="NavTab_video"
+                        Tag="video"
+                        AutomationProperties.Name="Видео"
+                        AutomationProperties.AutomationId="NavTab_video"
+                        Click="CategoryTab_Click"
+                        Padding="11,5"
+                        CornerRadius="7">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE714;" FontSize="12" />
+                            <TextBlock Text="Видео" FontSize="12.5" />
+                        </StackPanel>
+                    </Button>
+                    <Button
+                        x:Name="NavTab_audio"
+                        Tag="audio"
+                        AutomationProperties.Name="Звук и запись"
+                        AutomationProperties.AutomationId="NavTab_audio"
+                        Click="CategoryTab_Click"
+                        Padding="11,5"
+                        CornerRadius="7">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE767;" FontSize="12" />
+                            <TextBlock Text="Звук и запись" FontSize="12.5" />
+                        </StackPanel>
+                    </Button>
+                    <Button
+                        x:Name="NavTab_input"
+                        Tag="input"
+                        AutomationProperties.Name="Ввод"
+                        AutomationProperties.AutomationId="NavTab_input"
+                        Click="CategoryTab_Click"
+                        Padding="11,5"
+                        CornerRadius="7">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE765;" FontSize="12" />
+                            <TextBlock Text="Ввод" FontSize="12.5" />
+                        </StackPanel>
+                    </Button>
+                    <Button
+                        x:Name="NavTab_window"
+                        Tag="window"
+                        AutomationProperties.Name="Окно"
+                        AutomationProperties.AutomationId="NavTab_window"
+                        Click="CategoryTab_Click"
+                        Padding="11,5"
+                        CornerRadius="7">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE737;" FontSize="12" />
+                            <TextBlock Text="Окно" FontSize="12.5" />
+                        </StackPanel>
+                    </Button>
+                    <Button
+                        x:Name="NavTab_advanced"
+                        Tag="advanced"
+                        AutomationProperties.Name="Расширенные"
+                        AutomationProperties.AutomationId="NavTab_advanced"
+                        Click="CategoryTab_Click"
+                        Padding="11,5"
+                        CornerRadius="7">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE90F;" FontSize="12" />
+                            <TextBlock Text="Расширенные" FontSize="12.5" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Scrollable Settings Sections -->
+        <ScrollViewer
+            Grid.Row="1"
+            VerticalScrollBarVisibility="Auto"
+            HorizontalScrollBarVisibility="Disabled"
+            HorizontalScrollMode="Disabled">
+            <StackPanel Padding="{StaticResource PagePadding}" Spacing="12">
+
+                <!-- Section: Profiles & Files -->
+                <StackPanel x:Name="Section_profiles" Spacing="12">
+                    <Border Style="{StaticResource MirrlyCompactCardStyle}">
+                        <StackPanel Spacing="10">
+                            <TextBlock Text="ФАЙЛЫ И КАТАЛОГИ" Style="{StaticResource MirrlySectionLabelStyle}" />
+
+                            <Grid ColumnSpacing="10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Button Click="OpenFolderButton_Click" HorizontalAlignment="Stretch" Padding="12,8">
+                                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                                        <FontIcon Glyph="&#xED25;" FontSize="13" />
+                                        <TextBlock Text="Рабочая папка" FontSize="12.5" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Click="OpenSettingsFileButton_Click" Grid.Column="1" HorizontalAlignment="Stretch" Padding="12,8">
+                                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                                        <FontIcon Glyph="&#xE713;" FontSize="13" />
+                                        <TextBlock Text="Файл настроек" FontSize="12.5" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Click="OpenScreenshotsFolderButton_Click" Grid.Column="2" HorizontalAlignment="Stretch" Padding="12,8">
+                                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                                        <FontIcon Glyph="&#xE838;" FontSize="13" />
+                                        <TextBlock Text="Папка снимков" FontSize="12.5" />
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+
+                            <Border Style="{StaticResource MirrlyHairlineStyle}" />
+
+                            <TextBox
+                                x:Name="ScreenshotCapturesPathTextBox"
+                                Header="Каталог снимков экрана"
+                                IsReadOnly="True"
+                                Style="{StaticResource PremiumTextBoxStyle}" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Section: Video -->
+                <StackPanel x:Name="Section_video" Spacing="12" Visibility="Collapsed">
+                    <Border Style="{StaticResource MirrlyCompactCardStyle}">
+                        <StackPanel Spacing="9">
+                            <TextBlock Text="ВИДЕОПОТОК" Style="{StaticResource MirrlySectionLabelStyle}" />
+
+                            <Grid MinHeight="32">
+                                <TextBlock Text="Передавать видео с устройства" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <ToggleSwitch
+                                    x:Name="EnableVideoToggle"
+                                    Style="{StaticResource MirrlyCompactToggleStyle}"
+                                    HorizontalAlignment="Right"
+                                    AutomationProperties.Name="Передавать видео с устройства"
+                                    AutomationProperties.AutomationId="EnableVideoToggle"
+                                    Toggled="EnableVideoToggle_Toggled" />
+                            </Grid>
+
+                            <StackPanel x:Name="VideoDependentPanel" Spacing="9">
+                                <Border Style="{StaticResource MirrlyHairlineStyle}" />
 
                                 <Grid>
-                                    <TextBlock Text="Видео-кодек" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
+                                    <TextBlock Text="Видеокодек" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
                                     <ComboBox x:Name="VideoCodecComboBox" HorizontalAlignment="Right" MinWidth="180" SelectionChanged="VideoCodecComboBox_SelectionChanged">
                                         <ComboBoxItem Content="По умолчанию" Tag="" />
-                                        <ComboBoxItem Content="h264" />
-                                        <ComboBoxItem Content="h265" />
-                                        <ComboBoxItem Content="av1" />
+                                        <ComboBoxItem Content="H.264" Tag="h264" />
+                                        <ComboBoxItem Content="H.265" Tag="h265" />
+                                        <ComboBoxItem Content="AV1" Tag="av1" />
                                     </ComboBox>
                                 </Grid>
 
+                                <Border Style="{StaticResource MirrlyHairlineStyle}" />
+
                                 <Grid>
-                                    <TextBlock Text="Лимит кадров (FPS, 0 = без лимита)" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
+                                    <TextBlock Text="Лимит кадров" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-                                        <ComboBox x:Name="MaxFpsComboBox" MinWidth="120">
+                                        <ComboBox x:Name="MaxFpsComboBox" MinWidth="140">
                                             <ComboBoxItem Content="По умолчанию" Tag="" />
                                             <ComboBoxItem Content="0" Tag="0" />
                                             <ComboBoxItem Content="30" Tag="30" />
@@ -155,16 +253,16 @@
                                             <ComboBoxItem Content="90" Tag="90" />
                                             <ComboBoxItem Content="120" Tag="120" />
                                         </ComboBox>
-                                        <Border Padding="10,6" CornerRadius="8" BorderThickness="1" BorderBrush="{ThemeResource SystemControlBackgroundBaseLowBrush}" Background="Transparent">
-                                            <TextBlock Text="FPS" Style="{StaticResource MirrlyTextSmallStyle}" FontWeight="SemiBold" />
-                                        </Border>
+                                        <TextBlock Text="FPS" Style="{StaticResource MirrlyTextSmallStyle}" VerticalAlignment="Center" Width="46" />
                                     </StackPanel>
                                 </Grid>
+
+                                <Border Style="{StaticResource MirrlyHairlineStyle}" />
 
                                 <Grid>
                                     <TextBlock Text="Битрейт видео" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-                                        <ComboBox x:Name="VideoBitRateComboBox" MinWidth="120">
+                                        <ComboBox x:Name="VideoBitRateComboBox" MinWidth="140">
                                             <ComboBoxItem Content="По умолчанию" Tag="" />
                                             <ComboBoxItem Content="4" Tag="4M" />
                                             <ComboBoxItem Content="6" Tag="6M" />
@@ -175,38 +273,63 @@
                                             <ComboBoxItem Content="20" Tag="20M" />
                                             <ComboBoxItem Content="24" Tag="24M" />
                                         </ComboBox>
-                                        <Border Padding="10,6" CornerRadius="8" BorderThickness="1" BorderBrush="{ThemeResource SystemControlBackgroundBaseLowBrush}" Background="Transparent">
-                                            <TextBlock Text="Мбит/с" Style="{StaticResource MirrlyTextSmallStyle}" FontWeight="SemiBold" />
-                                        </Border>
+                                        <TextBlock Text="Мбит/с" Style="{StaticResource MirrlyTextSmallStyle}" VerticalAlignment="Center" Width="46" />
                                     </StackPanel>
                                 </Grid>
 
-                                <ToggleSwitch x:Name="ShowTouchesToggle" Header="Отображать касания на экране телефона" />
-                            </StackPanel>
-                        </Border>
+                                <Border Style="{StaticResource MirrlyHairlineStyle}" />
 
-                        <Border Style="{StaticResource GlassCardStyle}">
-                            <StackPanel Spacing="16">
-                                    <TextBlock Text="Буферы и размер" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                                <TextBox x:Name="MaxSizeTextBox" Header="Максимальный размер (long side, 0 = авто)" />
-                                <TextBox x:Name="VideoBufferTextBox" Header="Буфер видео (мс, 0 = без буфера)" />
+                                <Grid ColumnSpacing="14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="MaxSizeTextBox" Header="Макс. сторона (0 = авто)" Style="{StaticResource PremiumTextBoxStyle}" />
+                                    <TextBox x:Name="VideoBufferTextBox" Grid.Column="1" Header="Буфер видео (мс)" Style="{StaticResource PremiumTextBoxStyle}" />
+                                </Grid>
                             </StackPanel>
-                        </Border>
-                    </StackPanel>
 
-                    <StackPanel x:Name="Section_audio" Spacing="16" Visibility="Collapsed">
-                        <Border Style="{StaticResource GlassCardStyle}">
-                            <StackPanel Spacing="20">
-                                <ToggleSwitch x:Name="EnableAudioToggle" Header="Передавать звук на ПК" />
+                            <Border Style="{StaticResource MirrlyHairlineStyle}" />
+                            <Grid MinHeight="32">
+                                <TextBlock Text="Показывать касания на экране телефона" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <ToggleSwitch
+                                    x:Name="ShowTouchesToggle"
+                                    Style="{StaticResource MirrlyCompactToggleStyle}"
+                                    HorizontalAlignment="Right"
+                                    AutomationProperties.Name="Показывать касания на экране телефона" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Section: Audio & Recording -->
+                <StackPanel x:Name="Section_audio" Spacing="12" Visibility="Collapsed">
+                    <Border Style="{StaticResource MirrlyCompactCardStyle}">
+                        <StackPanel Spacing="9">
+                            <TextBlock Text="ЗВУК" Style="{StaticResource MirrlySectionLabelStyle}" />
+
+                            <Grid MinHeight="32">
+                                <TextBlock Text="Передавать звук на ПК" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <ToggleSwitch
+                                    x:Name="EnableAudioToggle"
+                                    Style="{StaticResource MirrlyCompactToggleStyle}"
+                                    HorizontalAlignment="Right"
+                                    AutomationProperties.Name="Передавать звук на ПК"
+                                    AutomationProperties.AutomationId="EnableAudioToggle"
+                                    Toggled="EnableAudioToggle_Toggled" />
+                            </Grid>
+
+                            <StackPanel x:Name="AudioDependentPanel" Spacing="9">
+                                <Border Style="{StaticResource MirrlyHairlineStyle}" />
 
                                 <Grid>
-                                    <TextBlock Text="Аудио-кодек" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
+                                    <TextBlock Text="Аудиокодек" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
                                     <ComboBox x:Name="AudioCodecComboBox" HorizontalAlignment="Right" MinWidth="200" SelectionChanged="AudioCodecComboBox_SelectionChanged">
                                         <ComboBoxItem Content="По умолчанию" Tag="" />
-                                        <ComboBoxItem Content="opus" />
-                                        <ComboBoxItem Content="aac" />
-                                        <ComboBoxItem Content="flac" />
-                                        <ComboBoxItem Content="raw" />
+                                        <ComboBoxItem Content="Opus" Tag="opus" />
+                                        <ComboBoxItem Content="AAC" Tag="aac" />
+                                        <ComboBoxItem Content="FLAC" Tag="flac" />
+                                        <ComboBoxItem Content="PCM (raw)" Tag="raw" />
                                     </ComboBox>
                                 </Grid>
 
@@ -230,22 +353,15 @@
 
                                 <Grid>
                                     <TextBlock Text="Устройство вывода" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
-                                    <ComboBox x:Name="AudioOutputDeviceComboBox" HorizontalAlignment="Right" MinWidth="320" />
+                                    <ComboBox x:Name="AudioOutputDeviceComboBox" HorizontalAlignment="Right" MinWidth="300" />
                                 </Grid>
 
-                                <ToggleSwitch x:Name="AudioDupToggle" Header="Оставлять звук и на телефоне" />
-                                <ToggleSwitch x:Name="RequireAudioToggle" Header="Считать запуск ошибкой, если аудио не поднялось" />
-                                <ToggleSwitch x:Name="AudioMutedToggle" Header="Запускать Mirrly со звуком в mute" />
-                            </StackPanel>
-                        </Border>
+                                <Border Style="{StaticResource MirrlyHairlineStyle}" />
 
-                        <Border Style="{StaticResource GlassCardStyle}">
-                            <StackPanel Spacing="16">
-                                    <TextBlock Text="Качество и буферы" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
                                 <Grid x:Name="AudioBitRateRow">
                                     <TextBlock Text="Битрейт аудио" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-                                        <ComboBox x:Name="AudioBitRateComboBox" MinWidth="120">
+                                        <ComboBox x:Name="AudioBitRateComboBox" MinWidth="130">
                                             <ComboBoxItem Content="По умолчанию" Tag="" />
                                             <ComboBoxItem Content="64" Tag="64K" />
                                             <ComboBoxItem Content="96" Tag="96K" />
@@ -254,16 +370,14 @@
                                             <ComboBoxItem Content="192" Tag="192K" />
                                             <ComboBoxItem Content="256" Tag="256K" />
                                         </ComboBox>
-                                        <Border Padding="10,6" CornerRadius="8" BorderThickness="1" BorderBrush="{ThemeResource SystemControlBackgroundBaseLowBrush}" Background="Transparent">
-                                            <TextBlock Text="Кбит/с" Style="{StaticResource MirrlyTextSmallStyle}" FontWeight="SemiBold" />
-                                        </Border>
+                                        <TextBlock Text="Кбит/с" Style="{StaticResource MirrlyTextSmallStyle}" VerticalAlignment="Center" Width="50" />
                                     </StackPanel>
                                 </Grid>
 
                                 <Grid>
-                                    <TextBlock Text="Буфер аудио" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
+                                    <TextBlock Text="Входной буфер аудио" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-                                        <ComboBox x:Name="AudioBufferComboBox" MinWidth="120">
+                                        <ComboBox x:Name="AudioBufferComboBox" MinWidth="130">
                                             <ComboBoxItem Content="По умолчанию" Tag="" />
                                             <ComboBoxItem Content="20" Tag="20" />
                                             <ComboBoxItem Content="30" Tag="30" />
@@ -272,16 +386,14 @@
                                             <ComboBoxItem Content="50" Tag="50" />
                                             <ComboBoxItem Content="60" Tag="60" />
                                         </ComboBox>
-                                        <Border Padding="10,6" CornerRadius="8" BorderThickness="1" BorderBrush="{ThemeResource SystemControlBackgroundBaseLowBrush}" Background="Transparent">
-                                            <TextBlock Text="мс" Style="{StaticResource MirrlyTextSmallStyle}" FontWeight="SemiBold" />
-                                        </Border>
+                                        <TextBlock Text="мс" Style="{StaticResource MirrlyTextSmallStyle}" VerticalAlignment="Center" Width="50" />
                                     </StackPanel>
                                 </Grid>
 
                                 <Grid>
                                     <TextBlock Text="Выходной буфер WASAPI" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-                                        <ComboBox x:Name="AudioOutputBufferComboBox" MinWidth="120">
+                                        <ComboBox x:Name="AudioOutputBufferComboBox" MinWidth="130">
                                             <ComboBoxItem Content="По умолчанию" Tag="" />
                                             <ComboBoxItem Content="20" Tag="20" />
                                             <ComboBoxItem Content="30" Tag="30" />
@@ -290,252 +402,494 @@
                                             <ComboBoxItem Content="50" Tag="50" />
                                             <ComboBoxItem Content="60" Tag="60" />
                                         </ComboBox>
-                                        <Border Padding="10,6" CornerRadius="8" BorderThickness="1" BorderBrush="{ThemeResource SystemControlBackgroundBaseLowBrush}" Background="Transparent">
-                                            <TextBlock Text="мс" Style="{StaticResource MirrlyTextSmallStyle}" FontWeight="SemiBold" />
-                                        </Border>
+                                        <TextBlock Text="мс" Style="{StaticResource MirrlyTextSmallStyle}" VerticalAlignment="Center" Width="50" />
                                     </StackPanel>
                                 </Grid>
 
-                                <StackPanel Spacing="8">
+                                <StackPanel Spacing="3">
                                     <Grid>
-                                        <TextBlock Text="Громкость Mirrly" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
-                                        <Border HorizontalAlignment="Right" Padding="10,6" CornerRadius="8" BorderThickness="1" BorderBrush="{ThemeResource SystemControlBackgroundBaseLowBrush}" Background="Transparent">
-                                            <TextBlock x:Name="AudioVolumeValueTextBlock" Text="100%" Style="{StaticResource MirrlyTextSmallStyle}" FontWeight="SemiBold" />
-                                        </Border>
+                                        <TextBlock Text="Громкость воспроизведения" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
+                                        <TextBlock
+                                            x:Name="AudioVolumeValueTextBlock"
+                                            Text="100%"
+                                            HorizontalAlignment="Right"
+                                            FontFamily="Cascadia Mono"
+                                            FontSize="12.5"
+                                            Foreground="{StaticResource MirrlyAccentBrush}" />
                                     </Grid>
-                                    <Slider x:Name="AudioVolumeSlider"
-                                            Minimum="0"
-                                            Maximum="200"
-                                            StepFrequency="5"
-                                            TickFrequency="25"
-                                            SnapsTo="Ticks"
-                                            ValueChanged="AudioVolumeSlider_ValueChanged" />
+                                    <Slider
+                                        x:Name="AudioVolumeSlider"
+                                        Minimum="0"
+                                        Maximum="200"
+                                        StepFrequency="5"
+                                        TickFrequency="25"
+                                        SnapsTo="Ticks"
+                                        ValueChanged="AudioVolumeSlider_ValueChanged" />
                                 </StackPanel>
-                            </StackPanel>
-                        </Border>
 
-                        <Border Style="{StaticResource GlassCardStyle}">
-                            <StackPanel Spacing="16">
-                                    <TextBlock Text="Запись" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                                <TextBox x:Name="RecordPathTextBox" Header="Путь для записи" PlaceholderText="C:\Users\name\Videos\phone.mkv" TextChanged="RecordPathTextBox_TextChanged" />
-                                <Grid x:Name="RecordFormatRow">
-                                    <TextBlock Text="Формат файла" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
-                                    <ComboBox x:Name="RecordFormatComboBox" HorizontalAlignment="Right" MinWidth="180">
-                                        <ComboBoxItem Content="По умолчанию" Tag="" />
-                                        <ComboBoxItem Content="mp4" />
-                                        <ComboBoxItem Content="mkv" />
-                                        <ComboBoxItem Content="m4a" />
-                                        <ComboBoxItem Content="mka" />
-                                        <ComboBoxItem Content="opus" />
-                                        <ComboBoxItem Content="aac" />
-                                        <ComboBoxItem Content="flac" />
-                                        <ComboBoxItem Content="wav" />
-                                    </ComboBox>
+                                <Border Style="{StaticResource MirrlyHairlineStyle}" />
+                                <Grid MinHeight="32">
+                                    <TextBlock Text="Оставлять звук также на телефоне" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                    <ToggleSwitch x:Name="AudioDupToggle" Style="{StaticResource MirrlyCompactToggleStyle}" HorizontalAlignment="Right" AutomationProperties.Name="Оставлять звук также на телефоне" />
+                                </Grid>
+                                <Border Style="{StaticResource MirrlyHairlineStyle}" />
+                                <Grid MinHeight="32">
+                                    <TextBlock Text="Считать ошибкой, если звук не запустился" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                    <ToggleSwitch x:Name="RequireAudioToggle" Style="{StaticResource MirrlyCompactToggleStyle}" HorizontalAlignment="Right" AutomationProperties.Name="Считать ошибкой, если звук не запустился" />
+                                </Grid>
+                                <Border Style="{StaticResource MirrlyHairlineStyle}" />
+                                <Grid MinHeight="32">
+                                    <TextBlock Text="Запускать без звука на ПК" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                    <ToggleSwitch x:Name="AudioMutedToggle" Style="{StaticResource MirrlyCompactToggleStyle}" HorizontalAlignment="Right" AutomationProperties.Name="Запускать без звука на ПК" />
                                 </Grid>
                             </StackPanel>
-                        </Border>
-                    </StackPanel>
+                        </StackPanel>
+                    </Border>
 
-                    <StackPanel x:Name="Section_input" Spacing="16" Visibility="Collapsed">
-                        <Border Style="{StaticResource GlassCardStyle}">
-                            <StackPanel Spacing="20">
-                                <Grid>
-                                    <StackPanel VerticalAlignment="Center" Spacing="2">
-                                        <TextBlock Text="Режим клавиатуры" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                                        <TextBlock Text="UHID обычно лучший вариант для обычной печати и hotkey-потока." Style="{StaticResource MirrlyTextSmallStyle}" />
-                                    </StackPanel>
-                                    <ComboBox x:Name="KeyboardModeComboBox" HorizontalAlignment="Right" MinWidth="180">
-                                        <ComboBoxItem Content="По умолчанию" Tag="" />
-                                        <ComboBoxItem Content="sdk" />
-                                        <ComboBoxItem Content="uhid" />
-                                        <ComboBoxItem Content="aoa" />
-                                        <ComboBoxItem Content="disabled" />
-                                    </ComboBox>
-                                </Grid>
-
-                                <Grid>
-                                    <TextBlock Text="Режим мыши" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
-                                    <ComboBox x:Name="MouseModeComboBox" HorizontalAlignment="Right" MinWidth="180">
-                                        <ComboBoxItem Content="По умолчанию" Tag="" />
-                                        <ComboBoxItem Content="sdk" />
-                                        <ComboBoxItem Content="uhid" />
-                                        <ComboBoxItem Content="aoa" />
-                                        <ComboBoxItem Content="disabled" />
-                                    </ComboBox>
-                                </Grid>
-
-                                <Grid>
-                                    <TextBlock Text="Политика IME" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
-                                    <ComboBox x:Name="DisplayImePolicyComboBox" HorizontalAlignment="Right" MinWidth="180">
-                                        <ComboBoxItem Content="По умолчанию" Tag="" />
-                                        <ComboBoxItem Content="local" />
-                                        <ComboBoxItem Content="fallback" />
-                                        <ComboBoxItem Content="hide" />
-                                    </ComboBox>
-                                </Grid>
-
-                                <ToggleSwitch x:Name="ShowImeToggle" Header="Не прятать экранную клавиатуру Android при HID" />
-                                <ToggleSwitch x:Name="PreferTextToggle" Header="Предпочитать text events вместо key events (для SDK keyboard)" />
-                                <ToggleSwitch x:Name="NoClipboardAutosyncToggle" Header="Отключить автосинхронизацию буфера обмена" />
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-
-                    <StackPanel x:Name="Section_window" Spacing="16" Visibility="Collapsed">
-                        <Border Style="{StaticResource GlassCardStyle}">
-                            <StackPanel Spacing="16">
-                                <ToggleSwitch x:Name="AlwaysOnTopToggle" Header="Поверх всех окон" />
-                                <ToggleSwitch x:Name="BorderlessToggle" Header="Безрамочный режим" />
-                                <ToggleSwitch x:Name="FullscreenToggle" Header="Стартовать сразу в fullscreen" />
-                                <ToggleSwitch x:Name="StayAwakeToggle" Header="Не давать телефону уснуть" />
-                                <ToggleSwitch x:Name="TurnScreenOffToggle" Header="Гасить экран телефона при старте" />
-                                <ToggleSwitch x:Name="DisableScreensaverToggle" Header="Отключать screensaver на ПК во время сессии" />
-                                <ToggleSwitch
-                                    x:Name="DetachedPreviewStretchToggle"
-                                    Header="Растягивать экран в отдельном окне Mirrly"
-                                    OffContent="Сохранять пропорции телефона и черные поля"
-                                    OnContent="Заполнять всё окно, даже если пропорции отличаются" />
-                            </StackPanel>
-                        </Border>
-
-                    </StackPanel>
-
-                    <StackPanel x:Name="Section_test" Spacing="16" Visibility="Collapsed">
-                        <Border Style="{StaticResource GlassCardStyle}">
-                            <StackPanel Spacing="8">
-                                <TextBlock Text="Test" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                                <TextBlock Text="Временная вкладка для наших прогонов, сравнений профилей и заметок по кодекам. После этапа настройки просто уберем ее." Style="{StaticResource MirrlyTextSmallStyle}" TextWrapping="WrapWholeWords" />
-                            </StackPanel>
-                        </Border>
-
-                        <Border Style="{StaticResource GlassCardStyle}">
-                            <StackPanel Spacing="12">
-                                <TextBlock Text="Текущая сетка профилей" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                                <TextBox x:Name="TestProfilesTextBox"
-                                         IsReadOnly="True"
-                                         AcceptsReturn="True"
-                                         TextWrapping="Wrap"
-                                         MinHeight="180" />
-                            </StackPanel>
-                        </Border>
-
-                        <Border Style="{StaticResource GlassCardStyle}">
-                            <StackPanel Spacing="12">
-                                <TextBlock Text="Последние результаты" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                                <TextBox x:Name="TestResultsTextBox"
-                                         IsReadOnly="True"
-                                         AcceptsReturn="True"
-                                         TextWrapping="Wrap"
-                                         MinHeight="220" />
-                            </StackPanel>
-                        </Border>
-
-                        <Border Style="{StaticResource GlassCardStyle}">
-                            <StackPanel Spacing="12">
-                                <TextBlock Text="План по кодекам" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                                <TextBox x:Name="TestCodecPlanTextBox"
-                                         IsReadOnly="True"
-                                         AcceptsReturn="True"
-                                         TextWrapping="Wrap"
-                                         MinHeight="170" />
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-
-                    <StackPanel x:Name="Section_advanced" Spacing="16" Visibility="Collapsed">
-                        <Border Style="{StaticResource GlassCardStyle}">
-                            <StackPanel Spacing="8">
-                                <TextBlock Text="Для разработчиков" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                                <TextBlock Text="Здесь собраны тонкие параметры запуска, совместимости и диагностики. Обычный продуктовый сценарий обычно их не требует." Style="{StaticResource MirrlyTextSmallStyle}" TextWrapping="WrapWholeWords" />
-                            </StackPanel>
-                        </Border>
-
-                        <Border Style="{StaticResource GlassCardStyle}">
-                            <StackPanel Spacing="16">
-                                <TextBlock Text="Совместимость и транспорт" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                                <Grid>
-                                    <TextBlock Text="Пауза после выхода (режим совместимости)" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
-                                    <ComboBox x:Name="PauseOnExitComboBox" HorizontalAlignment="Right" MinWidth="180">
-                                        <ComboBoxItem Content="По умолчанию" Tag="" />
-                                        <ComboBoxItem Content="if-error" />
-                                        <ComboBoxItem Content="true" />
-                                        <ComboBoxItem Content="false" />
-                                    </ComboBox>
-                                </Grid>
-
-                                <TextBox x:Name="ScreenOffTimeoutTextBox" Header="Таймаут выключения экрана телефона (сек)" />
-                                <TextBox x:Name="PortRangeTextBox" Header="Диапазон транспортных портов" PlaceholderText="27184:27199" />
-                                <ToggleSwitch x:Name="ForceAdbForwardToggle" Header="Принудительно использовать adb forward" />
-                                <ToggleSwitch x:Name="UseUsbByDefaultToggle" Header="Для профиля Низкая задержка по умолчанию выбирать USB" />
-                                <ToggleSwitch x:Name="ReconnectLastDeviceToggle" Header="Для Wi-Fi пробовать переподключить последнее устройство" />
-                                <ToggleSwitch x:Name="PreferConnectedDeviceToggle" Header="Для Wi-Fi сначала брать уже найденное подключённое устройство" />
-                                <ToggleSwitch x:Name="IgnoreDeviceFiltersToggle" Header="Игнорировать фильтры поиска устройств" />
-                                <ToggleSwitch x:Name="PrintFpsToggle" Header="Печатать FPS в лог запуска" />
-                            </StackPanel>
-                        </Border>
-
-                        <Border Style="{StaticResource GlassCardStyle}">
-                            <StackPanel Spacing="16">
-                                <TextBlock Text="Видео и звук" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                                <TextBlock Text="Экспериментальные параметры ниже не входят в обычные профили. Их можно включать точечно для тестов encoder/server behavior; если устройство не принимает опцию, запуск должен мягко откатиться." Style="{StaticResource MirrlyTextSmallStyle}" TextWrapping="WrapWholeWords" />
-                                <Grid ColumnSpacing="24">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <ComboBox x:Name="BitrateModeExperimentComboBox" Header="Bitrate mode experiment">
-                                        <ComboBoxItem Content="Отключено" Tag="" />
-                                        <ComboBoxItem Content="VBR (experimental)" Tag="vbr" />
-                                        <ComboBoxItem Content="CBR (experimental)" Tag="cbr" />
-                                    </ComboBox>
-                                    <ComboBox x:Name="FlacCompressionExperimentComboBox" Grid.Column="1" Header="FLAC compression experiment">
-                                        <ComboBoxItem Content="Отключено" Tag="" />
-                                        <ComboBoxItem Content="0 - fastest / experimental" Tag="0" />
-                                        <ComboBoxItem Content="1" Tag="1" />
-                                        <ComboBoxItem Content="2" Tag="2" />
-                                        <ComboBoxItem Content="3" Tag="3" />
-                                        <ComboBoxItem Content="4" Tag="4" />
-                                        <ComboBoxItem Content="5 - default-ish" Tag="5" />
-                                        <ComboBoxItem Content="6" Tag="6" />
-                                        <ComboBoxItem Content="7" Tag="7" />
-                                        <ComboBoxItem Content="8 - smallest / experimental" Tag="8" />
-                                    </ComboBox>
-                                </Grid>
-                                <TextBox x:Name="VideoCodecOptionsTextBox" Header="Параметры видео-кодека" PlaceholderText="bitrate-mode:int=2,i-frame-interval:int=120" />
-                                <TextBox x:Name="AudioCodecOptionsTextBox" Header="Параметры аудио-кодека" PlaceholderText="complexity:int=10" />
-                            </StackPanel>
-                        </Border>
-
-                        <Border Style="{StaticResource GlassCardStyle}">
-                            <StackPanel Spacing="16">
-                                <TextBlock Text="Окно и горячие клавиши" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                                <Grid ColumnSpacing="24">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBox x:Name="WindowTitleTextBox" Header="Заголовок окна" PlaceholderText="Mirrly" />
-                                    <TextBox x:Name="ShortcutModTextBox" Grid.Column="1" Header="Модификатор хоткеев" PlaceholderText="lalt,lsuper" />
-                                </Grid>
-                                <Grid ColumnSpacing="24">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBox x:Name="WindowWidthTextBox" Header="Ширина окна (0 = авто)" />
-                                    <TextBox x:Name="WindowHeightTextBox" Grid.Column="1" Header="Высота окна (0 = авто)" />
-                                </Grid>
-                            </StackPanel>
-                        </Border>
-
-                        <InfoBar IsOpen="True"
-                                  Severity="Warning"
-                                  Title="Осторожно"
-                                  Message="Эти параметры сильнее всего влияют на стабильность, задержку, диагностику и сценарии запуска. Если что-то меняете, лучше проверять запуск сразу."
-                                  IsClosable="False" />
-                    </StackPanel>
+                    <Border Style="{StaticResource MirrlyCompactCardStyle}">
+                        <StackPanel Spacing="10">
+                            <TextBlock Text="ЗАПИСЬ В ФАЙЛ" Style="{StaticResource MirrlySectionLabelStyle}" />
+                            <TextBox
+                                x:Name="RecordPathTextBox"
+                                Header="Путь для сохранения"
+                                PlaceholderText="C:\Videos\phone.mkv"
+                                Style="{StaticResource PremiumTextBoxStyle}"
+                                TextChanged="RecordPathTextBox_TextChanged" />
+                            <Grid x:Name="RecordFormatRow">
+                                <TextBlock Text="Формат контейнера" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
+                                <ComboBox x:Name="RecordFormatComboBox" HorizontalAlignment="Right" MinWidth="180">
+                                    <ComboBoxItem Content="По умолчанию" Tag="" />
+                                    <ComboBoxItem Content="mp4" />
+                                    <ComboBoxItem Content="mkv" />
+                                    <ComboBoxItem Content="m4a" />
+                                    <ComboBoxItem Content="mka" />
+                                    <ComboBoxItem Content="opus" />
+                                    <ComboBoxItem Content="aac" />
+                                    <ComboBoxItem Content="flac" />
+                                    <ComboBoxItem Content="wav" />
+                                </ComboBox>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
-            </ScrollViewer>
-        </NavigationView>
+
+                <!-- Section: Input -->
+                <StackPanel x:Name="Section_input" Spacing="12" Visibility="Collapsed">
+                    <Border Style="{StaticResource MirrlyCompactCardStyle}">
+                        <StackPanel Spacing="9">
+                            <TextBlock Text="УПРАВЛЕНИЕ И ВВОД" Style="{StaticResource MirrlySectionLabelStyle}" />
+
+                            <Grid>
+                                <TextBlock Text="Режим клавиатуры" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
+                                <ComboBox x:Name="KeyboardModeComboBox" HorizontalAlignment="Right" MinWidth="180">
+                                    <ComboBoxItem Content="По умолчанию" Tag="" />
+                                    <ComboBoxItem Content="SDK" Tag="sdk" />
+                                    <ComboBoxItem Content="UHID" Tag="uhid" />
+                                    <ComboBoxItem Content="AOA" Tag="aoa" />
+                                    <ComboBoxItem Content="Отключено" Tag="disabled" />
+                                </ComboBox>
+                            </Grid>
+
+                            <Grid>
+                                <TextBlock Text="Режим мыши" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
+                                <ComboBox x:Name="MouseModeComboBox" HorizontalAlignment="Right" MinWidth="180">
+                                    <ComboBoxItem Content="По умолчанию" Tag="" />
+                                    <ComboBoxItem Content="SDK" Tag="sdk" />
+                                    <ComboBoxItem Content="UHID" Tag="uhid" />
+                                    <ComboBoxItem Content="AOA" Tag="aoa" />
+                                    <ComboBoxItem Content="Отключено" Tag="disabled" />
+                                </ComboBox>
+                            </Grid>
+
+                            <Grid>
+                                <TextBlock Text="Экранная клавиатура Android" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
+                                <ComboBox x:Name="DisplayImePolicyComboBox" HorizontalAlignment="Right" MinWidth="180">
+                                    <ComboBoxItem Content="По умолчанию" Tag="" />
+                                    <ComboBoxItem Content="Локально (local)" Tag="local" />
+                                    <ComboBoxItem Content="Запасной (fallback)" Tag="fallback" />
+                                    <ComboBoxItem Content="Скрывать (hide)" Tag="hide" />
+                                </ComboBox>
+                            </Grid>
+
+                            <Border Style="{StaticResource MirrlyHairlineStyle}" />
+                            <Grid MinHeight="32">
+                                <TextBlock Text="Не скрывать клавиатуру телефона при аппаратном вводе" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <ToggleSwitch x:Name="ShowImeToggle" Style="{StaticResource MirrlyCompactToggleStyle}" HorizontalAlignment="Right" AutomationProperties.Name="Не скрывать клавиатуру телефона при аппаратном вводе" />
+                            </Grid>
+                            <Border Style="{StaticResource MirrlyHairlineStyle}" />
+                            <Grid MinHeight="32">
+                                <TextBlock Text="Предпочитать текстовые события (для SDK-клавиатуры)" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <ToggleSwitch x:Name="PreferTextToggle" Style="{StaticResource MirrlyCompactToggleStyle}" HorizontalAlignment="Right" AutomationProperties.Name="Предпочитать текстовые события" />
+                            </Grid>
+                            <Border Style="{StaticResource MirrlyHairlineStyle}" />
+                            <Grid MinHeight="32">
+                                <TextBlock Text="Отключить автосинхронизацию буфера обмена" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <ToggleSwitch x:Name="NoClipboardAutosyncToggle" Style="{StaticResource MirrlyCompactToggleStyle}" HorizontalAlignment="Right" AutomationProperties.Name="Отключить автосинхронизацию буфера обмена" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Custom Hotkeys Card -->
+                    <Border Style="{StaticResource MirrlyCompactCardStyle}">
+                        <StackPanel Spacing="9">
+                            <Grid>
+                                <TextBlock Text="ГОРЯЧИЕ КЛАВИШИ" Style="{StaticResource MirrlySectionLabelStyle}" VerticalAlignment="Center" />
+                                <Button
+                                    x:Name="ResetHotKeysButton"
+                                    Click="ResetHotKeysButton_Click"
+                                    HorizontalAlignment="Right"
+                                    Padding="10,4"
+                                    FontSize="11.5"
+                                    AutomationProperties.Name="Сбросить горячие клавиши по умолчанию">
+                                    <TextBlock Text="По умолчанию" />
+                                </Button>
+                            </Grid>
+
+                            <Grid MinHeight="32">
+                                <TextBlock Text="Включить глобальные горячие клавиши" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <ToggleSwitch
+                                    x:Name="HotKeysEnabledToggle"
+                                    Style="{StaticResource MirrlyCompactToggleStyle}"
+                                    HorizontalAlignment="Right"
+                                    AutomationProperties.Name="Включить глобальные горячие клавиши"
+                                    AutomationProperties.AutomationId="HotKeysEnabledToggle" />
+                            </Grid>
+
+                            <Border Style="{StaticResource MirrlyHairlineStyle}" />
+                            <Grid MinHeight="32">
+                                <StackPanel VerticalAlignment="Center" Spacing="1" Margin="0,0,12,0">
+                                    <TextBlock Text="Показать / свернуть Mirrly" Style="{StaticResource MirrlyTextMediumStyle}" />
+                                    <TextBlock Text="Глобально" FontSize="11" Foreground="{StaticResource MirrlyTextMutedBrush}" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <Button x:Name="HotKeyButton_ToggleWindow" Tag="ToggleWindow" Click="HotKeyCaptureButton_Click" PreviewKeyDown="HotKeyCaptureButton_PreviewKeyDown" LostFocus="HotKeyCaptureButton_LostFocus" MinWidth="138" Padding="10,5" FontFamily="Cascadia Mono" FontSize="12" AutomationProperties.AutomationId="HotKeyButton_ToggleWindow" />
+                                    <Button x:Name="HotKeyClear_ToggleWindow" Tag="ToggleWindow" Click="HotKeyClearButton_Click" Padding="7,5" ToolTipService.ToolTip="Очистить сочетание" AutomationProperties.Name="Очистить сочетание для Показать / свернуть Mirrly">
+                                        <FontIcon Glyph="&#xE711;" FontSize="10" />
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+
+                            <Border Style="{StaticResource MirrlyHairlineStyle}" />
+                            <Grid MinHeight="32">
+                                <StackPanel VerticalAlignment="Center" Spacing="1" Margin="0,0,12,0">
+                                    <TextBlock Text="Запустить / остановить трансляцию" Style="{StaticResource MirrlyTextMediumStyle}" />
+                                    <TextBlock Text="Глобально" FontSize="11" Foreground="{StaticResource MirrlyTextMutedBrush}" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <Button x:Name="HotKeyButton_ToggleStream" Tag="ToggleStream" Click="HotKeyCaptureButton_Click" PreviewKeyDown="HotKeyCaptureButton_PreviewKeyDown" LostFocus="HotKeyCaptureButton_LostFocus" MinWidth="138" Padding="10,5" FontFamily="Cascadia Mono" FontSize="12" AutomationProperties.AutomationId="HotKeyButton_ToggleStream" />
+                                    <Button x:Name="HotKeyClear_ToggleStream" Tag="ToggleStream" Click="HotKeyClearButton_Click" Padding="7,5" ToolTipService.ToolTip="Очистить сочетание" AutomationProperties.Name="Очистить сочетание для Запустить / остановить трансляцию">
+                                        <FontIcon Glyph="&#xE711;" FontSize="10" />
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+
+                            <Border Style="{StaticResource MirrlyHairlineStyle}" />
+                            <Grid MinHeight="32">
+                                <StackPanel VerticalAlignment="Center" Spacing="1" Margin="0,0,12,0">
+                                    <TextBlock Text="Снимок экрана устройства" Style="{StaticResource MirrlyTextMediumStyle}" />
+                                    <TextBlock Text="Глобально" FontSize="11" Foreground="{StaticResource MirrlyTextMutedBrush}" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <Button x:Name="HotKeyButton_Screenshot" Tag="Screenshot" Click="HotKeyCaptureButton_Click" PreviewKeyDown="HotKeyCaptureButton_PreviewKeyDown" LostFocus="HotKeyCaptureButton_LostFocus" MinWidth="138" Padding="10,5" FontFamily="Cascadia Mono" FontSize="12" AutomationProperties.AutomationId="HotKeyButton_Screenshot" />
+                                    <Button x:Name="HotKeyClear_Screenshot" Tag="Screenshot" Click="HotKeyClearButton_Click" Padding="7,5" ToolTipService.ToolTip="Очистить сочетание" AutomationProperties.Name="Очистить сочетание для Снимок экрана устройства">
+                                        <FontIcon Glyph="&#xE711;" FontSize="10" />
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+
+                            <Border Style="{StaticResource MirrlyHairlineStyle}" />
+                            <Grid MinHeight="32">
+                                <StackPanel VerticalAlignment="Center" Spacing="1" Margin="0,0,12,0">
+                                    <TextBlock Text="Погасить / включить экран телефона" Style="{StaticResource MirrlyTextMediumStyle}" />
+                                    <TextBlock Text="Глобально" FontSize="11" Foreground="{StaticResource MirrlyTextMutedBrush}" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <Button x:Name="HotKeyButton_TogglePhoneScreen" Tag="TogglePhoneScreen" Click="HotKeyCaptureButton_Click" PreviewKeyDown="HotKeyCaptureButton_PreviewKeyDown" LostFocus="HotKeyCaptureButton_LostFocus" MinWidth="138" Padding="10,5" FontFamily="Cascadia Mono" FontSize="12" AutomationProperties.AutomationId="HotKeyButton_TogglePhoneScreen" />
+                                    <Button x:Name="HotKeyClear_TogglePhoneScreen" Tag="TogglePhoneScreen" Click="HotKeyClearButton_Click" Padding="7,5" ToolTipService.ToolTip="Очистить сочетание" AutomationProperties.Name="Очистить сочетание для Погасить / включить экран телефона">
+                                        <FontIcon Glyph="&#xE711;" FontSize="10" />
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+
+                            <Border Style="{StaticResource MirrlyHairlineStyle}" />
+                            <Grid MinHeight="32">
+                                <StackPanel VerticalAlignment="Center" Spacing="1" Margin="0,0,12,0">
+                                    <TextBlock Text="Полный экран отдельного окна" Style="{StaticResource MirrlyTextMediumStyle}" />
+                                    <TextBlock Text="Окно трансляции" FontSize="11" Foreground="{StaticResource MirrlyTextMutedBrush}" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <Button x:Name="HotKeyButton_DetachedFullscreen" Tag="DetachedFullscreen" Click="HotKeyCaptureButton_Click" PreviewKeyDown="HotKeyCaptureButton_PreviewKeyDown" LostFocus="HotKeyCaptureButton_LostFocus" MinWidth="138" Padding="10,5" FontFamily="Cascadia Mono" FontSize="12" AutomationProperties.AutomationId="HotKeyButton_DetachedFullscreen" />
+                                    <Button x:Name="HotKeyClear_DetachedFullscreen" Tag="DetachedFullscreen" Click="HotKeyClearButton_Click" Padding="7,5" ToolTipService.ToolTip="Очистить сочетание" AutomationProperties.Name="Очистить сочетание для Полный экран отдельного окна">
+                                        <FontIcon Glyph="&#xE711;" FontSize="10" />
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+
+                            <Border Style="{StaticResource MirrlyHairlineStyle}" />
+                            <Grid MinHeight="32">
+                                <StackPanel VerticalAlignment="Center" Spacing="1" Margin="0,0,12,0">
+                                    <TextBlock Text="Закрепить окно поверх всех" Style="{StaticResource MirrlyTextMediumStyle}" />
+                                    <TextBlock Text="Окно трансляции" FontSize="11" Foreground="{StaticResource MirrlyTextMutedBrush}" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <Button x:Name="HotKeyButton_DetachedAlwaysOnTop" Tag="DetachedAlwaysOnTop" Click="HotKeyCaptureButton_Click" PreviewKeyDown="HotKeyCaptureButton_PreviewKeyDown" LostFocus="HotKeyCaptureButton_LostFocus" MinWidth="138" Padding="10,5" FontFamily="Cascadia Mono" FontSize="12" AutomationProperties.AutomationId="HotKeyButton_DetachedAlwaysOnTop" />
+                                    <Button x:Name="HotKeyClear_DetachedAlwaysOnTop" Tag="DetachedAlwaysOnTop" Click="HotKeyClearButton_Click" Padding="7,5" ToolTipService.ToolTip="Очистить сочетание" AutomationProperties.Name="Очистить сочетание для Закрепить окно поверх всех">
+                                        <FontIcon Glyph="&#xE711;" FontSize="10" />
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+
+                            <TextBlock
+                                x:Name="HotKeyStatusTextBlock"
+                                Visibility="Collapsed"
+                                FontSize="11.5"
+                                TextWrapping="Wrap"
+                                Margin="0,2,0,0" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Section: Window -->
+                <StackPanel x:Name="Section_window" Spacing="12" Visibility="Collapsed">
+                    <Border Style="{StaticResource MirrlyCompactCardStyle}">
+                        <StackPanel Spacing="9">
+                            <TextBlock Text="ПОВЕДЕНИЕ ОКНА И ЭКРАНА" Style="{StaticResource MirrlySectionLabelStyle}" />
+
+                            <Grid MinHeight="32">
+                                <TextBlock Text="Поверх всех окон" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <ToggleSwitch
+                                    x:Name="AlwaysOnTopToggle"
+                                    Style="{StaticResource MirrlyCompactToggleStyle}"
+                                    HorizontalAlignment="Right"
+                                    AutomationProperties.Name="Поверх всех окон"
+                                    AutomationProperties.AutomationId="AlwaysOnTopToggle" />
+                            </Grid>
+                            <Border Style="{StaticResource MirrlyHairlineStyle}" />
+                            <Grid MinHeight="32">
+                                <TextBlock Text="Безрамочное отдельное окно" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <ToggleSwitch x:Name="BorderlessToggle" Style="{StaticResource MirrlyCompactToggleStyle}" HorizontalAlignment="Right" AutomationProperties.Name="Безрамочное отдельное окно" />
+                            </Grid>
+                            <Border Style="{StaticResource MirrlyHairlineStyle}" />
+                            <Grid MinHeight="32">
+                                <TextBlock Text="Открывать отдельное окно во весь экран" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <ToggleSwitch x:Name="FullscreenToggle" Style="{StaticResource MirrlyCompactToggleStyle}" HorizontalAlignment="Right" AutomationProperties.Name="Открывать отдельное окно во весь экран" />
+                            </Grid>
+                            <Border Style="{StaticResource MirrlyHairlineStyle}" />
+                            <Grid MinHeight="32">
+                                <StackPanel VerticalAlignment="Center" Spacing="1" Margin="0,0,12,0">
+                                    <TextBlock Text="Растягивать картинку на всё окно" Style="{StaticResource MirrlyTextMediumStyle}" />
+                                    <TextBlock Text="Выключено — сохраняет точные пропорции телефона" FontSize="11.5" Foreground="{StaticResource MirrlyTextMutedBrush}" />
+                                </StackPanel>
+                                <ToggleSwitch x:Name="DetachedPreviewStretchToggle" Style="{StaticResource MirrlyCompactToggleStyle}" HorizontalAlignment="Right" AutomationProperties.Name="Растягивать картинку на всё окно" />
+                            </Grid>
+
+                            <Border Style="{StaticResource MirrlyHairlineStyle}" />
+                            <Grid MinHeight="32">
+                                <TextBlock Text="Не давать телефону переходить в сон" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <ToggleSwitch x:Name="StayAwakeToggle" Style="{StaticResource MirrlyCompactToggleStyle}" HorizontalAlignment="Right" AutomationProperties.Name="Не давать телефону переходить в сон" />
+                            </Grid>
+                            <Border Style="{StaticResource MirrlyHairlineStyle}" />
+                            <Grid MinHeight="32">
+                                <TextBlock Text="Выключать экран телефона при старте трансляции" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <ToggleSwitch x:Name="TurnScreenOffToggle" Style="{StaticResource MirrlyCompactToggleStyle}" HorizontalAlignment="Right" AutomationProperties.Name="Выключать экран телефона при старте трансляции" />
+                            </Grid>
+                            <Border Style="{StaticResource MirrlyHairlineStyle}" />
+                            <Grid MinHeight="32">
+                                <TextBlock Text="Отключать заставку ПК во время сессии" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <ToggleSwitch x:Name="DisableScreensaverToggle" Style="{StaticResource MirrlyCompactToggleStyle}" HorizontalAlignment="Right" AutomationProperties.Name="Отключать заставку ПК во время сессии" />
+                            </Grid>
+                            <Border Style="{StaticResource MirrlyHairlineStyle}" />
+                            <Grid MinHeight="34">
+                                <TextBlock Text="Иконка в трее" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <ComboBox
+                                    x:Name="TrayIconStyleComboBox"
+                                    HorizontalAlignment="Right"
+                                    MinWidth="220"
+                                    AutomationProperties.Name="Иконка в системном трее"
+                                    AutomationProperties.AutomationId="TrayIconStyleComboBox">
+                                    <ComboBoxItem Content="Цветная" Tag="color" />
+                                    <ComboBoxItem Content="Монохромная (авто по теме)" Tag="mono-auto" />
+                                    <ComboBoxItem Content="Монохромная белая" Tag="mono-light" />
+                                    <ComboBoxItem Content="Монохромная тёмная" Tag="mono-dark" />
+                                </ComboBox>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Section: Advanced -->
+                <StackPanel x:Name="Section_advanced" Spacing="12" Visibility="Collapsed">
+                    <Border Style="{StaticResource MirrlyCompactCardStyle}">
+                        <StackPanel Spacing="9">
+                            <TextBlock Text="ТРАНСПОРТ И ОБНАРУЖЕНИЕ" Style="{StaticResource MirrlySectionLabelStyle}" />
+
+                            <Grid x:Name="LegacyPauseOnExitRow">
+                                <TextBlock Text="Пауза при выходе (внешний процесс)" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" />
+                                <ComboBox x:Name="PauseOnExitComboBox" HorizontalAlignment="Right" MinWidth="180">
+                                    <ComboBoxItem Content="По умолчанию" Tag="" />
+                                    <ComboBoxItem Content="При ошибке (if-error)" Tag="if-error" />
+                                    <ComboBoxItem Content="Всегда" Tag="true" />
+                                    <ComboBoxItem Content="Никогда" Tag="false" />
+                                </ComboBox>
+                            </Grid>
+
+                            <Grid ColumnSpacing="14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="ScreenOffTimeoutTextBox" Header="Таймаут отключения экрана (сек)" Style="{StaticResource PremiumTextBoxStyle}" />
+                                <TextBox x:Name="PortRangeTextBox" Grid.Column="1" Header="Диапазон портов" PlaceholderText="27184:27199" Style="{StaticResource PremiumTextBoxStyle}" />
+                            </Grid>
+
+                            <Border Style="{StaticResource MirrlyHairlineStyle}" />
+                            <Grid MinHeight="32">
+                                <TextBlock Text="Принудительно использовать adb forward" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <ToggleSwitch x:Name="ForceAdbForwardToggle" Style="{StaticResource MirrlyCompactToggleStyle}" HorizontalAlignment="Right" AutomationProperties.Name="Принудительно использовать adb forward" />
+                            </Grid>
+                            <Border Style="{StaticResource MirrlyHairlineStyle}" />
+                            <Grid MinHeight="32">
+                                <TextBlock Text="Предпочитать USB для «Низкой задержки»" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <ToggleSwitch x:Name="UseUsbByDefaultToggle" Style="{StaticResource MirrlyCompactToggleStyle}" HorizontalAlignment="Right" AutomationProperties.Name="Предпочитать USB для Низкой задержки" />
+                            </Grid>
+                            <Border Style="{StaticResource MirrlyHairlineStyle}" />
+                            <Grid MinHeight="32">
+                                <TextBlock Text="Автоповтор подключения последнего Wi‑Fi устройства" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <ToggleSwitch x:Name="ReconnectLastDeviceToggle" Style="{StaticResource MirrlyCompactToggleStyle}" HorizontalAlignment="Right" AutomationProperties.Name="Автоповтор подключения последнего Wi-Fi устройства" />
+                            </Grid>
+                            <Border Style="{StaticResource MirrlyHairlineStyle}" />
+                            <Grid MinHeight="32">
+                                <TextBlock Text="Приоритет уже найденного Wi‑Fi устройства" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <ToggleSwitch x:Name="PreferConnectedDeviceToggle" Style="{StaticResource MirrlyCompactToggleStyle}" HorizontalAlignment="Right" AutomationProperties.Name="Приоритет уже найденного Wi-Fi устройства" />
+                            </Grid>
+                            <Border Style="{StaticResource MirrlyHairlineStyle}" />
+                            <Grid MinHeight="32">
+                                <TextBlock Text="Показывать все сырые записи ADB без фильтра" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <ToggleSwitch x:Name="IgnoreDeviceFiltersToggle" Style="{StaticResource MirrlyCompactToggleStyle}" HorizontalAlignment="Right" AutomationProperties.Name="Показывать все сырые записи ADB без фильтра" />
+                            </Grid>
+                            <Border Style="{StaticResource MirrlyHairlineStyle}" />
+                            <Grid MinHeight="32">
+                                <TextBlock Text="Писать FPS в журнал запуска" Style="{StaticResource MirrlyTextMediumStyle}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <ToggleSwitch x:Name="PrintFpsToggle" Style="{StaticResource MirrlyCompactToggleStyle}" HorizontalAlignment="Right" AutomationProperties.Name="Писать FPS в журнал запуска" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource MirrlyCompactCardStyle}">
+                        <StackPanel Spacing="10">
+                            <TextBlock Text="ТОНКИЕ ПАРАМЕТРЫ КОДИРОВАНИЯ" Style="{StaticResource MirrlySectionLabelStyle}" />
+                            <Grid ColumnSpacing="14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <ComboBox x:Name="BitrateModeExperimentComboBox" Header="Режим контроля битрейта" HorizontalAlignment="Stretch">
+                                    <ComboBoxItem Content="По умолчанию" Tag="" />
+                                    <ComboBoxItem Content="Переменный (VBR)" Tag="vbr" />
+                                    <ComboBoxItem Content="Постоянный (CBR)" Tag="cbr" />
+                                </ComboBox>
+                                <ComboBox x:Name="FlacCompressionExperimentComboBox" Grid.Column="1" Header="Уровень сжатия FLAC" HorizontalAlignment="Stretch">
+                                    <ComboBoxItem Content="По умолчанию" Tag="" />
+                                    <ComboBoxItem Content="0 · минимальная задержка" Tag="0" />
+                                    <ComboBoxItem Content="1" Tag="1" />
+                                    <ComboBoxItem Content="2" Tag="2" />
+                                    <ComboBoxItem Content="3" Tag="3" />
+                                    <ComboBoxItem Content="4" Tag="4" />
+                                    <ComboBoxItem Content="5 · стандартный" Tag="5" />
+                                    <ComboBoxItem Content="6" Tag="6" />
+                                    <ComboBoxItem Content="7" Tag="7" />
+                                    <ComboBoxItem Content="8 · макс. сжатие" Tag="8" />
+                                </ComboBox>
+                            </Grid>
+                            <Grid ColumnSpacing="14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="VideoCodecOptionsTextBox" Header="Параметры видеокодека" PlaceholderText="bitrate-mode:int=2,i-frame-interval:int=120" Style="{StaticResource PremiumTextBoxStyle}" />
+                                <TextBox x:Name="AudioCodecOptionsTextBox" Grid.Column="1" Header="Параметры аудиокодека" PlaceholderText="complexity:int=10" Style="{StaticResource PremiumTextBoxStyle}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource MirrlyCompactCardStyle}">
+                        <StackPanel Spacing="10">
+                            <TextBlock Text="РАЗМЕРЫ И ЗАГОЛОВОК ОКНА" Style="{StaticResource MirrlySectionLabelStyle}" />
+                            <Grid ColumnSpacing="14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="WindowTitleTextBox" Header="Заголовок отдельного окна" PlaceholderText="Mirrly" Style="{StaticResource PremiumTextBoxStyle}" />
+                                <TextBox x:Name="ShortcutModTextBox" Grid.Column="1" Header="Модификатор горячих клавиш" PlaceholderText="lalt,lsuper" Style="{StaticResource PremiumTextBoxStyle}" />
+                            </Grid>
+                            <Grid ColumnSpacing="14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="WindowWidthTextBox" Header="Ширина окна (0 = авто)" Style="{StaticResource PremiumTextBoxStyle}" />
+                                <TextBox x:Name="WindowHeightTextBox" Grid.Column="1" Header="Высота окна (0 = авто)" Style="{StaticResource PremiumTextBoxStyle}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource MirrlyCompactCardStyle}">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Spacing="3" VerticalAlignment="Center">
+                                <TextBlock Text="ЖУРНАЛ ОШИБОК" Style="{StaticResource MirrlySectionLabelStyle}" />
+                                <TextBlock
+                                    x:Name="ErrorLogSummaryTextBlock"
+                                    Text="Ошибок не зафиксировано"
+                                    Style="{StaticResource MirrlyTextMediumStyle}"
+                                    FontWeight="SemiBold" />
+                                <TextBlock
+                                    x:Name="ErrorLogPathTextBlock"
+                                    FontSize="11.5"
+                                    FontFamily="Cascadia Mono"
+                                    Foreground="{StaticResource MirrlyTextSecondaryBrush}"
+                                    TextTrimming="CharacterEllipsis"
+                                    TextWrapping="NoWrap" />
+                            </StackPanel>
+
+                            <Button
+                                x:Name="OpenErrorLogButton"
+                                Grid.Column="1"
+                                Click="OpenErrorLogButton_Click"
+                                VerticalAlignment="Center"
+                                Padding="12,7"
+                                AutomationProperties.Name="Открыть файл лога"
+                                AutomationProperties.AutomationId="OpenErrorLogButton">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon Glyph="&#xE8A7;" FontSize="12" />
+                                    <TextBlock Text="Открыть файл" FontSize="12.5" />
+                                </StackPanel>
+                            </Button>
+
+                            <Button
+                                x:Name="ClearErrorLogButton"
+                                Grid.Column="2"
+                                Click="ClearErrorLogButton_Click"
+                                Style="{StaticResource MirrlyDangerButtonStyle}"
+                                VerticalAlignment="Center"
+                                Padding="12,7"
+                                AutomationProperties.Name="Очистить журнал ошибок"
+                                AutomationProperties.AutomationId="ClearErrorLogButton">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon x:Name="ClearErrorLogIcon" Glyph="&#xE74D;" FontSize="12" />
+                                    <TextBlock Text="Очистить" FontSize="12.5" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
     </Grid>
 </Page>

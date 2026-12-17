@@ -8,42 +8,201 @@
     Title="Mirrly"
     mc:Ignorable="d">
 
-    <Window.SystemBackdrop>
-        <MicaBackdrop Kind="BaseAlt" />
-    </Window.SystemBackdrop>
+    <Grid Background="{StaticResource MirrlyWindowBgBrush}" RequestedTheme="Dark">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="42" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
 
-    <Grid>
+        <!-- Custom Obsidian Dark TitleBar (Zero Notification Clutter) -->
+        <Grid
+            x:Name="CustomTitleBarGrid"
+            Grid.Row="0"
+            Background="{StaticResource MirrlyChromeBgBrush}"
+            BorderBrush="#1E2634"
+            BorderThickness="0,0,0,1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Brand, Pane Toggle & Active Section Breadcrumb -->
+            <StackPanel
+                Grid.Column="0"
+                Orientation="Horizontal"
+                VerticalAlignment="Center"
+                Spacing="7"
+                Margin="10,0,8,0">
+                <Button
+                    x:Name="TopPaneToggleButton"
+                    Width="30"
+                    Height="28"
+                    Padding="0"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    CornerRadius="6"
+                    Click="TopPaneToggleButton_Click"
+                    AutomationProperties.Name="Переключить боковое меню"
+                    ToolTipService.ToolTip="Развернуть или свернуть меню">
+                    <FontIcon Glyph="&#xE700;" FontSize="13.5" Foreground="{StaticResource MirrlyTextSecondaryBrush}" />
+                </Button>
+
+                <Image
+                    Width="22"
+                    Height="22"
+                    Source="ms-appx:///Assets/SidebarLogoNav.png"
+                    VerticalAlignment="Center" />
+
+                <TextBlock
+                    Text="Mirrly"
+                    FontSize="13"
+                    FontWeight="SemiBold"
+                    Foreground="{StaticResource MirrlyTextPrimaryBrush}"
+                    VerticalAlignment="Center" />
+
+                <TextBlock
+                    Text="/"
+                    FontSize="12"
+                    Foreground="#334056"
+                    VerticalAlignment="Center"
+                    Margin="1,0" />
+
+                <Border
+                    Background="#141A24"
+                    BorderBrush="#222B3B"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="8,2"
+                    VerticalAlignment="Center">
+                    <TextBlock
+                        x:Name="TitleBarSectionLabel"
+                        Text="Хаб"
+                        FontSize="11.5"
+                        Foreground="{StaticResource MirrlyTextSecondaryBrush}" />
+                </Border>
+            </StackPanel>
+
+            <!-- Clean Drag Region -->
+            <Border
+                x:Name="AppTitleBar"
+                Grid.Column="1"
+                Background="Transparent"
+                IsHitTestVisible="True" />
+
+            <!-- Right Titlebar Quick Controls (inset dynamically from native caption buttons) -->
+            <StackPanel
+                x:Name="TitleBarRightActionsPanel"
+                Grid.Column="2"
+                Orientation="Horizontal"
+                VerticalAlignment="Center"
+                Spacing="5"
+                Margin="8,0,148,0">
+
+                <Button
+                    x:Name="TitleBarSessionChip"
+                    Height="26"
+                    Padding="9,0"
+                    CornerRadius="6"
+                    Background="#122720"
+                    BorderBrush="#265A46"
+                    BorderThickness="1"
+                    Visibility="Collapsed"
+                    Click="TitleBarSessionChip_Click"
+                    AutomationProperties.Name="Активная трансляция"
+                    ToolTipService.ToolTip="Открыть активную трансляцию">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Ellipse
+                            x:Name="TitleBarSessionDot"
+                            Width="6.5"
+                            Height="6.5"
+                            Fill="{StaticResource DeviceActiveBrush}"
+                            VerticalAlignment="Center" />
+                        <TextBlock
+                            x:Name="TitleBarSessionText"
+                            Text="Трансляция"
+                            FontSize="11.5"
+                            FontWeight="SemiBold"
+                            Foreground="#B8F3DA"
+                            VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+
+                <Button
+                    x:Name="GlobalPrivacyButton"
+                    Width="30"
+                    Height="28"
+                    Padding="0"
+                    CornerRadius="6"
+                    Background="Transparent"
+                    BorderBrush="Transparent"
+                    BorderThickness="1"
+                    Click="GlobalPrivacyButton_Click"
+                    AutomationProperties.Name="Показать или скрыть личные данные"
+                    ToolTipService.ToolTip="Показать личные данные">
+                    <FontIcon
+                        x:Name="GlobalPrivacyIcon"
+                        Glyph="&#xED1A;"
+                        FontSize="12.5"
+                        Foreground="{StaticResource MirrlyTextSecondaryBrush}" />
+                </Button>
+
+                <Button
+                    x:Name="MinimizeToTrayButton"
+                    Width="30"
+                    Height="28"
+                    Padding="0"
+                    CornerRadius="6"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Click="MinimizeToTrayButton_Click"
+                    AutomationProperties.Name="Свернуть в трей"
+                    ToolTipService.ToolTip="Свернуть в трей">
+                    <FontIcon
+                        Glyph="&#xE896;"
+                        FontSize="12"
+                        Foreground="{StaticResource MirrlyTextSecondaryBrush}" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- Main Workspace Content -->
         <NavigationView
             x:Name="RootNavigationView"
+            Grid.Row="1"
             IsBackButtonVisible="Collapsed"
             IsSettingsVisible="False"
             IsPaneToggleButtonVisible="False"
-            CompactPaneLength="64"
+            CompactPaneLength="52"
+            OpenPaneLength="204"
             PaneDisplayMode="LeftCompact"
-            ItemInvoked="RootNavigationView_ItemInvoked"
+            Background="{StaticResource MirrlyWindowBgBrush}"
             SelectionChanged="RootNavigationView_SelectionChanged">
+            <NavigationView.Resources>
+                <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="#0E1219" />
+                <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="#0E1219" />
+                <SolidColorBrush x:Key="NavigationViewContentBackground" Color="#0A0D12" />
+                <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="#1E2634" />
+                <SolidColorBrush x:Key="NavigationViewItemBackground" Color="Transparent" />
+                <SolidColorBrush x:Key="NavigationViewItemBackgroundPointerOver" Color="#161E2B" />
+                <SolidColorBrush x:Key="NavigationViewItemBackgroundPressed" Color="#131822" />
+                <SolidColorBrush x:Key="NavigationViewItemBackgroundSelected" Color="#18253A" />
+                <SolidColorBrush x:Key="NavigationViewItemBackgroundSelectedPointerOver" Color="#1F2F47" />
+                <SolidColorBrush x:Key="NavigationViewItemBackgroundSelectedPressed" Color="#152132" />
+                <SolidColorBrush x:Key="NavigationViewItemForeground" Color="#8F9CB0" />
+                <SolidColorBrush x:Key="NavigationViewItemForegroundPointerOver" Color="#EEF2F8" />
+                <SolidColorBrush x:Key="NavigationViewItemForegroundSelected" Color="#FFFFFF" />
+                <SolidColorBrush x:Key="NavigationViewItemForegroundSelectedPointerOver" Color="#FFFFFF" />
+                <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="#4DA3FF" />
+            </NavigationView.Resources>
 
             <NavigationView.MenuItems>
-                <NavigationViewItem
-                    x:Name="PaneToggleItem"
-                    Content="Mirrly"
-                    Tag="paneToggle"
-                    Margin="0,8,0,8"
-                    SelectsOnInvoked="False"
-                    ToolTipService.ToolTip="Развернуть или свернуть меню">
-                    <NavigationViewItem.Icon>
-                        <ImageIcon
-                            Width="30"
-                            Height="30"
-                            Source="ms-appx:///Assets/SidebarLogoNav.png" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
                 <NavigationViewItem
                     x:Name="DashboardItem"
                     Content="Хаб"
                     Tag="dashboard">
                     <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE768;" />
+                        <FontIcon Glyph="&#xE768;" FontSize="15" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItem
@@ -51,62 +210,43 @@
                     Content="Wi‑Fi Хаб"
                     Tag="wifi">
                     <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE701;" />
+                        <FontIcon Glyph="&#xE701;" FontSize="15" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItem
                     Content="Устройства"
                     Tag="devices">
                     <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE8EA;" />
+                        <FontIcon Glyph="&#xE8EA;" FontSize="15" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItem
                     Content="Настройки"
                     Tag="settings">
                     <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE713;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem
-                    Content="Логи"
-                    Tag="logs">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE9D9;" />
+                        <FontIcon Glyph="&#xE713;" FontSize="15" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItem
                     Content="Диагностика"
                     Tag="diagnostics">
                     <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE9D2;" />
+                        <FontIcon Glyph="&#xE9D2;" FontSize="15" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
             </NavigationView.MenuItems>
 
             <NavigationView.FooterMenuItems>
                 <NavigationViewItem
-                    Content="Поддержать автора"
+                    Content="Поддержка"
                     Tag="support">
                     <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xEB52;" />
+                        <FontIcon Glyph="&#xEB52;" FontSize="15" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
             </NavigationView.FooterMenuItems>
 
-            <Frame x:Name="RootFrame" />
+            <Frame x:Name="RootFrame" Navigated="RootFrame_Navigated" />
         </NavigationView>
-
-        <!-- Custom TitleBar area for hit testing -->
-        <Grid
-            VerticalAlignment="Top"
-            Height="48"
-            Background="Transparent">
-            <Border
-                x:Name="AppTitleBar"
-                Margin="320,0,0,0"
-                Background="Transparent"
-                IsHitTestVisible="True" />
-        </Grid>
     </Grid>
 </Window>

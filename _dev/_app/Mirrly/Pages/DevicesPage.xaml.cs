@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Mirrly.Models;
+using Mirrly.Services;
 
 namespace Mirrly.Pages;
 
@@ -26,6 +27,8 @@ public sealed partial class DevicesPage : Page
     protected override void OnNavigatedTo(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
+        App.SensitiveDataVisibilityChanged -= App_SensitiveDataVisibilityChanged;
+        App.SensitiveDataVisibilityChanged += App_SensitiveDataVisibilityChanged;
         _autoRefreshTimer.Start();
         _ = RefreshAsync(forceProbe: !_hasLoadedInventory);
         _hasLoadedInventory = true;
@@ -34,7 +37,17 @@ public sealed partial class DevicesPage : Page
     protected override void OnNavigatedFrom(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
     {
         base.OnNavigatedFrom(e);
+        App.SensitiveDataVisibilityChanged -= App_SensitiveDataVisibilityChanged;
         _autoRefreshTimer.Stop();
+    }
+
+    private void App_SensitiveDataVisibilityChanged(object? sender, EventArgs e)
+    {
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            DevicesListView.ItemsSource = null;
+            DevicesListView.ItemsSource = _items;
+        });
     }
 
     private void AutoRefreshTimer_Tick(object? sender, object e)
@@ -44,6 +57,7 @@ public sealed partial class DevicesPage : Page
 
     private async void DeepProbeButton_Click(object sender, RoutedEventArgs e)
     {
+        MirrlyMotion.AnimateIconSpinOnce(DeepProbeIcon);
         await RefreshAsync(forceProbe: true);
     }
 
@@ -51,6 +65,31 @@ public sealed partial class DevicesPage : Page
     {
         if ((sender as FrameworkElement)?.Tag is not DeviceInventoryItem item)
         {
+            return;
+        }
+
+        var isUsbTarget = string.IsNullOrWhiteSpace(item.Endpoint) &&
+            !string.IsNullOrWhiteSpace(item.Serial) &&
+            !DeviceInfo.IsNetworkSerial(item.Serial);
+
+        if (isUsbTarget)
+        {
+            SetBusy(true, $"Переподключаю USB-устройство {item.Title}...");
+            try
+            {
+                var outcome = await App.Platform.Transport.ConnectUsbAsync(item.Serial);
+                ShowMessage(outcome.Message, outcome.Succeeded ? InfoBarSeverity.Success : InfoBarSeverity.Warning);
+                await RefreshAsync(forceProbe: false);
+            }
+            catch (Exception ex)
+            {
+                ShowMessage("Не удалось переподключить USB-устройство.", InfoBarSeverity.Error, ex);
+            }
+            finally
+            {
+                SetBusy(false);
+            }
+
             return;
         }
 
@@ -122,8 +161,10 @@ public sealed partial class DevicesPage : Page
         {
             await App.Service.ClearDeviceInventoryAsync();
             _items.Clear();
+            UpdateEmptyState();
             InventoryStatusText.Text = "История очищена. Текущие ADB и Wi-Fi устройства появятся снова автоматически.";
             ShowMessage("Список устройств очищен.", InfoBarSeverity.Success);
+            _ = MirrlyMotion.FlashIconConfirmAsync(ClearInventoryIcon);
         }
         catch (Exception ex)
         {
@@ -145,13 +186,14 @@ public sealed partial class DevicesPage : Page
         _isRefreshing = true;
         if (showBusyStatus)
         {
-            SetBusy(true, forceProbe ? "Пробую подключиться ко всем известным endpoint-ам: ADB, mDNS, память..." : "Обновляю список устройств...");
+            SetBusy(true, forceProbe ? "Поиск по ADB, mDNS и сохранённым адресам..." : "Обновляю список устройств...");
         }
 
         try
         {
             var items = await App.Service.GetDeviceInventoryAsync(forceProbe);
             SyncItems(items, includeVolatileFields: showBusyStatus || forceProbe);
+            UpdateEmptyState();
 
             var currentCount = items.Count(static item => item.IsCurrent);
             var availableCount = items.Count(static item => item.IsAvailable);
@@ -204,6 +246,13 @@ public sealed partial class DevicesPage : Page
                 _items[index] = incoming;
             }
         }
+    }
+
+    private void UpdateEmptyState()
+    {
+        var isEmpty = _items.Count == 0;
+        DevicesEmptyState.Visibility = isEmpty ? Visibility.Visible : Visibility.Collapsed;
+        DevicesListView.Visibility = isEmpty ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private static bool SameInventoryItem(DeviceInventoryItem left, DeviceInventoryItem right) =>

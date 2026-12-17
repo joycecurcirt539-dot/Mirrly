@@ -10,128 +10,223 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
 
-            <!-- Neutral graphite palette -->
-            <Color x:Key="BrandIndigoColor">#2B2B2B</Color>
-            <Color x:Key="BrandElectricColor">#A79A83</Color>
-            <Color x:Key="SystemAccentColor">#8D8577</Color>
-            <Color x:Key="SystemAccentColorDark1">#746D62</Color>
-            <Color x:Key="SystemAccentColorDark2">#5E584F</Color>
-            <Color x:Key="SystemAccentColorDark3">#49443D</Color>
-            <Color x:Key="SystemAccentColorLight1">#A79A83</Color>
-            <Color x:Key="SystemAccentColorLight2">#C0B49F</Color>
-            <Color x:Key="SystemAccentColorLight3">#D8D0C0</Color>
-            <SolidColorBrush x:Key="BrandIndigoBrush" Color="#8D8577" />
-            <SolidColorBrush x:Key="BrandElectricBrush" Color="#A79A83" />
-            <SolidColorBrush x:Key="DeepIndigoBrush" Color="#050505" />
-            <SolidColorBrush x:Key="ElectricBlueBrush" Color="#A79A83" />
-            <SolidColorBrush x:Key="DeviceActiveBrush" Color="#C0B49F" />
-            <SolidColorBrush x:Key="DeviceActiveTintBrush" Color="Transparent" />
-            <SolidColorBrush x:Key="DeviceConnectBrush" Color="#A79A83" />
-            <SolidColorBrush x:Key="DeviceConnectTintBrush" Color="Transparent" />
-            <SolidColorBrush x:Key="DevicePairBrush" Color="#8D8577" />
-            <SolidColorBrush x:Key="DevicePairTintBrush" Color="Transparent" />
-            <SolidColorBrush x:Key="DeviceMutedBrush" Color="#77736B" />
-            <SolidColorBrush x:Key="DeviceMutedTintBrush" Color="Transparent" />
-            <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#6E675C" />
-            <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#5C564D" />
-            <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#49443D" />
-            <SolidColorBrush x:Key="AccentFillColorDisabledBrush" Color="#34322E" />
-            <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#D8D0C0" />
-            <SolidColorBrush x:Key="AccentTextFillColorSecondaryBrush" Color="#C0B49F" />
-            <SolidColorBrush x:Key="AccentTextFillColorTertiaryBrush" Color="#A79A83" />
-            <SolidColorBrush x:Key="AccentTextFillColorDisabledBrush" Color="#77736B" />
-            <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="#F6F2EA" />
-            <SolidColorBrush x:Key="TextOnAccentFillColorSecondaryBrush" Color="#F6F2EA" />
-            <SolidColorBrush x:Key="TextOnAccentFillColorDisabledBrush" Color="#9A9488" />
-            <SolidColorBrush x:Key="ButtonBackground" Color="Transparent" />
-            <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="Transparent" />
-            <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="Transparent" />
-            <SolidColorBrush x:Key="ButtonBorderBrush" Color="#3E3B35" />
-            <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#565044" />
-            <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#34312C" />
-            <SolidColorBrush x:Key="AccentButtonBackground" Color="Transparent" />
-            <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="Transparent" />
-            <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="Transparent" />
-            <SolidColorBrush x:Key="AccentButtonBorderBrush" Color="#45423B" />
-            <SolidColorBrush x:Key="SystemFillColorSuccessBrush" Color="#C0B49F" />
-            <SolidColorBrush x:Key="SystemFillColorCautionBrush" Color="#A79A83" />
-            <SolidColorBrush x:Key="SystemFillColorCriticalBrush" Color="#8D8577" />
-            <SolidColorBrush x:Key="SystemFillColorSuccessBackgroundBrush" Color="Transparent" />
-            <SolidColorBrush x:Key="SystemFillColorCautionBackgroundBrush" Color="Transparent" />
-            <SolidColorBrush x:Key="SystemFillColorCriticalBackgroundBrush" Color="Transparent" />
-            <SolidColorBrush x:Key="InfoBarSuccessSeverityBackgroundBrush" Color="Transparent" />
-            <SolidColorBrush x:Key="InfoBarWarningSeverityBackgroundBrush" Color="Transparent" />
-            <SolidColorBrush x:Key="InfoBarErrorSeverityBackgroundBrush" Color="Transparent" />
-            <SolidColorBrush x:Key="InfoBarSuccessSeverityIconBackground" Color="Transparent" />
-            <SolidColorBrush x:Key="InfoBarWarningSeverityIconBackground" Color="Transparent" />
-            <SolidColorBrush x:Key="InfoBarErrorSeverityIconBackground" Color="Transparent" />
+            <!-- Obsidian-Slate + Electric Cobalt Accent System -->
+            <Color x:Key="BrandIndigoColor">#4DA3FF</Color>
+            <Color x:Key="BrandElectricColor">#34D399</Color>
+            <Color x:Key="SystemAccentColor">#4DA3FF</Color>
+            <Color x:Key="SystemAccentColorDark1">#3688E6</Color>
+            <Color x:Key="SystemAccentColorDark2">#256BBD</Color>
+            <Color x:Key="SystemAccentColorDark3">#1B4F8F</Color>
+            <Color x:Key="SystemAccentColorLight1">#6DB5FF</Color>
+            <Color x:Key="SystemAccentColorLight2">#95CBFF</Color>
+            <Color x:Key="SystemAccentColorLight3">#C2E2FF</Color>
 
-            <!-- Layout Tokens -->
-            <Thickness x:Key="PagePadding">40,32,40,40</Thickness>
-            <CornerRadius x:Key="ControlCornerRadius">8</CornerRadius>
-            <CornerRadius x:Key="OverlayCornerRadius">12</CornerRadius>
-            <CornerRadius x:Key="CardCornerRadius">16</CornerRadius>
+            <!-- Core Surface & Border Tokens (Obsidian-Slate + Cobalt Depth) -->
+            <SolidColorBrush x:Key="MirrlyWindowBgBrush" Color="#0A0D12" />
+            <SolidColorBrush x:Key="MirrlyChromeBgBrush" Color="#0E1219" />
+            <SolidColorBrush x:Key="MirrlyCardBgBrush" Color="#131822" />
+            <SolidColorBrush x:Key="MirrlyElevatedBgBrush" Color="#19202E" />
+            <SolidColorBrush x:Key="MirrlyHairlineBrush" Color="#202838" />
+            <SolidColorBrush x:Key="MirrlyTextPrimaryBrush" Color="#EEF2F8" />
+            <SolidColorBrush x:Key="MirrlyTextSecondaryBrush" Color="#9AA6B8" />
+            <SolidColorBrush x:Key="MirrlyTextMutedBrush" Color="#677489" />
+
+            <!-- Accent & Brand Brushes -->
+            <SolidColorBrush x:Key="MirrlyAccentBrush" Color="#4DA3FF" />
+            <SolidColorBrush x:Key="MirrlyAccentTintBrush" Color="#15253D" />
+            <SolidColorBrush x:Key="MirrlyAccentBorderBrush" Color="#2C558A" />
+            <SolidColorBrush x:Key="BrandIndigoBrush" Color="#4DA3FF" />
+            <SolidColorBrush x:Key="BrandElectricBrush" Color="#34D399" />
+            <SolidColorBrush x:Key="DeepIndigoBrush" Color="#0A0D12" />
+            <SolidColorBrush x:Key="ElectricBlueBrush" Color="#4DA3FF" />
+
+            <!-- Semantic Device & Status Brushes -->
+            <SolidColorBrush x:Key="DeviceActiveBrush" Color="#34D399" />
+            <SolidColorBrush x:Key="DeviceActiveTintBrush" Color="#1634D399" />
+            <SolidColorBrush x:Key="DeviceConnectBrush" Color="#4DA3FF" />
+            <SolidColorBrush x:Key="DeviceConnectTintBrush" Color="#164DA3FF" />
+            <SolidColorBrush x:Key="DevicePairBrush" Color="#F5B73B" />
+            <SolidColorBrush x:Key="DevicePairTintBrush" Color="#16F5B73B" />
+            <SolidColorBrush x:Key="DeviceMutedBrush" Color="#677489" />
+            <SolidColorBrush x:Key="DeviceMutedTintBrush" Color="#14677489" />
+
+            <!-- WinUI Control Accent Overrides -->
+            <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#2B6CB8" />
+            <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#367DD0" />
+            <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#205494" />
+            <SolidColorBrush x:Key="AccentFillColorDisabledBrush" Color="#1D2430" />
+            <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#6DB5FF" />
+            <SolidColorBrush x:Key="AccentTextFillColorSecondaryBrush" Color="#4DA3FF" />
+            <SolidColorBrush x:Key="AccentTextFillColorTertiaryBrush" Color="#3688E6" />
+            <SolidColorBrush x:Key="AccentTextFillColorDisabledBrush" Color="#566275" />
+            <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="#F6F9FF" />
+            <SolidColorBrush x:Key="TextOnAccentFillColorSecondaryBrush" Color="#DCE9FF" />
+            <SolidColorBrush x:Key="TextOnAccentFillColorDisabledBrush" Color="#6E7A8D" />
+
+            <!-- Interactive Button States (Tactile & Crisp) -->
+            <SolidColorBrush x:Key="ButtonBackground" Color="#171E29" />
+            <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#202938" />
+            <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#131822" />
+            <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="#11161E" />
+            <SolidColorBrush x:Key="ButtonForeground" Color="#E6ECF5" />
+            <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#CBD6E6" />
+            <SolidColorBrush x:Key="ButtonForegroundDisabled" Color="#546073" />
+            <SolidColorBrush x:Key="ButtonBorderBrush" Color="#283244" />
+            <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#3E4D66" />
+            <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#4DA3FF" />
+            <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="#1D2430" />
+
+            <SolidColorBrush x:Key="AccentButtonBackground" Color="#1B3C66" />
+            <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#224A7E" />
+            <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#153052" />
+            <SolidColorBrush x:Key="AccentButtonBackgroundDisabled" Color="#161D28" />
+            <SolidColorBrush x:Key="AccentButtonForeground" Color="#F4F8FF" />
+            <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#D6E6FF" />
+            <SolidColorBrush x:Key="AccentButtonBorderBrush" Color="#4DA3FF" />
+            <SolidColorBrush x:Key="AccentButtonBorderBrushPointerOver" Color="#74B9FF" />
+            <SolidColorBrush x:Key="AccentButtonBorderBrushPressed" Color="#3688E6" />
+
+            <!-- Crisp Cobalt Keyboard Focus Ring (No Glaring White Double-Box) -->
+            <SolidColorBrush x:Key="SystemControlFocusVisualPrimaryBrush" Color="#4DA3FF" />
+            <SolidColorBrush x:Key="SystemControlFocusVisualSecondaryBrush" Color="#00000000" />
+            <Thickness x:Key="SystemControlFocusVisualPrimaryThickness">1</Thickness>
+            <Thickness x:Key="SystemControlFocusVisualSecondaryThickness">0</Thickness>
+            <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="#4DA3FF" />
+
+            <!-- True Semantic Status Brushes -->
+            <SolidColorBrush x:Key="SystemFillColorSuccessBrush" Color="#34D399" />
+            <SolidColorBrush x:Key="SystemFillColorCautionBrush" Color="#F5B73B" />
+            <SolidColorBrush x:Key="SystemFillColorCriticalBrush" Color="#F25F6B" />
+            <SolidColorBrush x:Key="SystemFillColorSuccessBackgroundBrush" Color="#1634D399" />
+            <SolidColorBrush x:Key="SystemFillColorCautionBackgroundBrush" Color="#16F5B73B" />
+            <SolidColorBrush x:Key="SystemFillColorCriticalBackgroundBrush" Color="#16F25F6B" />
+            <SolidColorBrush x:Key="InfoBarSuccessSeverityBackgroundBrush" Color="#121A1B" />
+            <SolidColorBrush x:Key="InfoBarWarningSeverityBackgroundBrush" Color="#1A1710" />
+            <SolidColorBrush x:Key="InfoBarErrorSeverityBackgroundBrush" Color="#1B1215" />
+            <SolidColorBrush x:Key="InfoBarInformationalSeverityBackgroundBrush" Color="#111722" />
+            <SolidColorBrush x:Key="InfoBarSuccessSeverityIconBackground" Color="#34D399" />
+            <SolidColorBrush x:Key="InfoBarWarningSeverityIconBackground" Color="#F5B73B" />
+            <SolidColorBrush x:Key="InfoBarErrorSeverityIconBackground" Color="#F25F6B" />
+
+            <!-- Input Controls -->
+            <SolidColorBrush x:Key="TextControlBackground" Color="#0F141C" />
+            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#141B25" />
+            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#111720" />
+            <SolidColorBrush x:Key="TextControlBorderBrush" Color="#252E3D" />
+            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#39465C" />
+            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#4DA3FF" />
+
+            <!-- Compact Layout Tokens -->
+            <Thickness x:Key="PagePadding">20,14,20,20</Thickness>
+            <CornerRadius x:Key="ControlCornerRadius">7</CornerRadius>
+            <CornerRadius x:Key="OverlayCornerRadius">10</CornerRadius>
+            <CornerRadius x:Key="CardCornerRadius">10</CornerRadius>
+
+            <Style x:Key="MirrlyCompactToggleStyle" TargetType="ToggleSwitch">
+                <Setter Property="OnContent" Value="" />
+                <Setter Property="OffContent" Value="" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="Margin" Value="0" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
 
             <!-- Typography -->
             <Style x:Key="PremiumPageTitleStyle" TargetType="TextBlock">
                 <Setter Property="FontSize" Value="18" />
                 <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Foreground" Value="{StaticResource MirrlyTextPrimaryBrush}" />
                 <Setter Property="TextWrapping" Value="Wrap" />
-                <Setter Property="Margin" Value="0,0,0,8" />
             </Style>
 
             <Style x:Key="PremiumSubtitleStyle" TargetType="TextBlock">
-                <Setter Property="FontSize" Value="14" />
-                <Setter Property="Opacity" Value="0.82" />
+                <Setter Property="FontSize" Value="12.5" />
+                <Setter Property="Foreground" Value="{StaticResource MirrlyTextSecondaryBrush}" />
                 <Setter Property="TextWrapping" Value="Wrap" />
             </Style>
 
             <Style x:Key="MirrlyTextLargeStyle" TargetType="TextBlock">
-                <Setter Property="FontSize" Value="18" />
+                <Setter Property="FontSize" Value="16" />
                 <Setter Property="FontWeight" Value="SemiBold" />
-                <Setter Property="Opacity" Value="0.86" />
+                <Setter Property="Foreground" Value="{StaticResource MirrlyTextPrimaryBrush}" />
                 <Setter Property="TextWrapping" Value="Wrap" />
             </Style>
 
             <Style x:Key="MirrlyTextMediumStyle" TargetType="TextBlock">
-                <Setter Property="FontSize" Value="14" />
-                <Setter Property="Opacity" Value="0.82" />
+                <Setter Property="FontSize" Value="13.5" />
+                <Setter Property="Foreground" Value="{StaticResource MirrlyTextPrimaryBrush}" />
                 <Setter Property="TextWrapping" Value="Wrap" />
             </Style>
 
             <Style x:Key="MirrlyTextSmallStyle" TargetType="TextBlock">
                 <Setter Property="FontSize" Value="12" />
-                <Setter Property="Opacity" Value="0.64" />
+                <Setter Property="Foreground" Value="{StaticResource MirrlyTextSecondaryBrush}" />
                 <Setter Property="TextWrapping" Value="Wrap" />
             </Style>
 
-            <!-- Glass Card Design -->
+            <Style x:Key="MirrlySectionLabelStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="11" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Foreground" Value="{StaticResource MirrlyTextMutedBrush}" />
+                <Setter Property="CharacterSpacing" Value="60" />
+            </Style>
+
+            <!-- Compact Grouped Surfaces -->
             <Style x:Key="GlassCardStyle" TargetType="Border">
-                <Setter Property="Background" Value="Transparent" />
-                <Setter Property="BorderBrush" Value="#2F2F2F" />
+                <Setter Property="Background" Value="{StaticResource MirrlyCardBgBrush}" />
+                <Setter Property="BorderBrush" Value="{StaticResource MirrlyHairlineBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
                 <Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}" />
-                <Setter Property="Padding" Value="24" />
+                <Setter Property="Padding" Value="16" />
+            </Style>
+
+            <Style x:Key="MirrlyCompactCardStyle" TargetType="Border">
+                <Setter Property="Background" Value="{StaticResource MirrlyCardBgBrush}" />
+                <Setter Property="BorderBrush" Value="{StaticResource MirrlyHairlineBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}" />
+                <Setter Property="Padding" Value="14" />
             </Style>
 
             <Style x:Key="HeroCardStyle" TargetType="Border">
                 <Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}" />
-                <Setter Property="Padding" Value="32" />
-                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Background" Value="{StaticResource MirrlyCardBgBrush}" />
+                <Setter Property="BorderBrush" Value="{StaticResource MirrlyHairlineBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="Padding" Value="18" />
+            </Style>
+
+            <Style x:Key="MirrlyHairlineStyle" TargetType="Border">
+                <Setter Property="Height" Value="1" />
+                <Setter Property="Background" Value="{StaticResource MirrlyHairlineBrush}" />
             </Style>
 
             <Style x:Key="PremiumAccentButtonStyle" TargetType="Button">
                 <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
-                <Setter Property="Padding" Value="16,8" />
-                <Setter Property="Background" Value="Transparent" />
-                <Setter Property="BorderBrush" Value="#45423B" />
+                <Setter Property="Padding" Value="14,8" />
+                <Setter Property="Background" Value="#1B3C66" />
+                <Setter Property="BorderBrush" Value="#4DA3FF" />
                 <Setter Property="BorderThickness" Value="1" />
-                <Setter Property="Foreground" Value="#F3EFE6" />
+                <Setter Property="Foreground" Value="#F4F8FF" />
+            </Style>
+
+            <Style x:Key="MirrlyDangerButtonStyle" TargetType="Button">
+                <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
+                <Setter Property="Padding" Value="12,7" />
+                <Setter Property="Background" Value="#2A1419" />
+                <Setter Property="BorderBrush" Value="#7A2D36" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="Foreground" Value="#FFD5D9" />
             </Style>
 
             <Style x:Key="PremiumTextBoxStyle" TargetType="TextBox">
                 <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
-                <Setter Property="Padding" Value="12,8" />
+                <Setter Property="Padding" Value="10,7" />
+                <Setter Property="Background" Value="#0E131B" />
+                <Setter Property="BorderBrush" Value="#263041" />
+                <Setter Property="FontSize" Value="13" />
             </Style>
 
             <Style x:Key="PremiumListViewStyle" TargetType="ListView">
@@ -142,8 +237,9 @@
             </Style>
 
             <Style x:Key="PremiumListViewItemStyle" TargetType="ListViewItem">
-                <Setter Property="Margin" Value="0,0,0,8" />
+                <Setter Property="Margin" Value="0,0,0,6" />
                 <Setter Property="Padding" Value="0" />
+                <Setter Property="MinHeight" Value="0" />
                 <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                 <Setter Property="Template">
                     <Setter.Value>
@@ -154,8 +250,8 @@
                                     Content="{TemplateBinding Content}"
                                     ContentTemplate="{TemplateBinding ContentTemplate}"
                                     ContentTransitions="{TemplateBinding ContentTransitions}"
-                                    Background="Transparent"
-                                    BorderBrush="#2F2F2F"
+                                    Background="#151B25"
+                                    BorderBrush="#252E3D"
                                     BorderThickness="1"
                                     CornerRadius="{StaticResource OverlayCornerRadius}"
                                     Padding="{TemplateBinding Padding}"
@@ -167,18 +263,21 @@
                                         <VisualState x:Name="Normal" />
                                         <VisualState x:Name="PointerOver">
                                             <VisualState.Setters>
-                                                <Setter Target="ContentPresenter.Background" Value="Transparent" />
+                                                <Setter Target="ContentPresenter.Background" Value="#1B2330" />
+                                                <Setter Target="ContentPresenter.BorderBrush" Value="#37455B" />
                                             </VisualState.Setters>
                                         </VisualState>
                                         <VisualState x:Name="Pressed">
                                             <VisualState.Setters>
-                                                <Setter Target="ContentPresenter.Background" Value="Transparent" />
+                                                <Setter Target="ContentPresenter.Background" Value="#131922" />
+                                                <Setter Target="ContentPresenter.BorderBrush" Value="#4DA3FF" />
                                             </VisualState.Setters>
                                         </VisualState>
                                         <VisualState x:Name="Selected">
                                             <VisualState.Setters>
-                                                <Setter Target="ContentPresenter.BorderBrush" Value="{StaticResource BrandIndigoBrush}" />
-                                                <Setter Target="ContentPresenter.BorderThickness" Value="2" />
+                                                <Setter Target="ContentPresenter.Background" Value="#162235" />
+                                                <Setter Target="ContentPresenter.BorderBrush" Value="#4DA3FF" />
+                                                <Setter Target="ContentPresenter.BorderThickness" Value="1.5" />
                                             </VisualState.Setters>
                                         </VisualState>
                                     </VisualStateGroup>

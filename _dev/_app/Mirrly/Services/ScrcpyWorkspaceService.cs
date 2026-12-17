@@ -11,7 +11,7 @@ using Mirrly.Services.Compatibility;
 
 namespace Mirrly.Services;
 
-public sealed class ScrcpyWorkspaceService
+public sealed class ScrcpyWorkspaceService : IDisposable
 {
     internal static string DefaultSettingsTemplateContent => DefaultSettingsTemplate;
 
@@ -104,6 +104,7 @@ public sealed class ScrcpyWorkspaceService
     private readonly ProcessRunner _processRunner;
     private readonly ErrorLogService? _errorLog;
     private readonly int _adbServerPort;
+    private readonly PrivateAdbPortLease? _privateAdbPortLease;
     private readonly IReadOnlyDictionary<string, string> _adbEnvironment;
     private readonly object _wifiTraceSync = new();
     private readonly SemaphoreSlim _adbServerLock = new(1, 1);
@@ -112,6 +113,7 @@ public sealed class ScrcpyWorkspaceService
     private readonly SemaphoreSlim _statusSnapshotLock = new(1, 1);
     private readonly SemaphoreSlim _launchLock = new(1, 1);
     private readonly SemaphoreSlim _windowHostLock = new(1, 1);
+    private readonly SemaphoreSlim _settingsFileLock = new(1, 1);
     private readonly Dictionary<string, CachedDeviceProperties> _devicePropertiesCache = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, CachedDeviceDisplayInfo> _deviceDisplayInfoCache = new(StringComparer.OrdinalIgnoreCase);
     private CachedStatusSnapshot? _cachedStatusSnapshot;
@@ -120,8 +122,13 @@ public sealed class ScrcpyWorkspaceService
     private DateTimeOffset _lastAutoReconnectAttemptUtc = DateTimeOffset.MinValue;
     private DateTimeOffset _lastExternalAdbSyncAttemptUtc = DateTimeOffset.MinValue;
     private DateTimeOffset _suppressAutoReconnectUntilUtc = DateTimeOffset.MinValue;
+    private int _wifiTraceCompactionCount;
 
     private const int DefaultAdbServerPort = 5037;
+    private const long DefaultWifiTraceMaxBytes = 1024L * 1024;
+    private const long DefaultWifiTraceRetainBytes = 512L * 1024;
+    private const int MaxWifiTraceDetailsChars = 16 * 1024;
+    private static readonly UTF8Encoding WifiTraceUtf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
     private const string AdbServerPortEnvironmentVariable = "MIRRLY_ADB_SERVER_PORT";
     private const string PrivateAdbServerPortMode = "private";
     private const int RestoreWindowCommand = 9;
@@ -236,11 +243,25 @@ public sealed class ScrcpyWorkspaceService
         WorkspaceContext context,
         ProcessRunner processRunner,
         ErrorLogService? errorLog = null)
+        : this(context, processRunner, errorLog, getEnvironmentVariable: null, privatePortLockDirectory: null)
+    {
+    }
+
+    internal ScrcpyWorkspaceService(
+        WorkspaceContext context,
+        ProcessRunner processRunner,
+        ErrorLogService? errorLog,
+        Func<string, string?>? getEnvironmentVariable,
+        string? privatePortLockDirectory = null)
     {
         _context = context;
         _processRunner = processRunner;
         _errorLog = errorLog;
-        _adbServerPort = ResolveAdbServerPort(context.RootPath);
+        _adbServerPort = ResolveAdbServerPort(
+            context.RootPath,
+            getEnvironmentVariable ?? Environment.GetEnvironmentVariable,
+            privatePortLockDirectory,
+            out _privateAdbPortLease);
         _adbEnvironment = BuildAdbEnvironment(_adbServerPort);
     }
 
@@ -250,30 +271,83 @@ public sealed class ScrcpyWorkspaceService
 
     public string WifiTraceLogPath => _context.WifiTraceLogPath;
 
+    internal int WifiTraceCompactionCount
+    {
+        get
+        {
+            lock (_wifiTraceSync)
+            {
+                return _wifiTraceCompactionCount;
+            }
+        }
+    }
+
     public IReadOnlyList<AudioRenderDeviceInfo> GetAudioRenderDevices() =>
         WindowsAudioRenderDeviceCatalog.GetRenderDevices();
 
-    public void LogWifiTrace(string phase, string message, string? details = null)
+    public void LogWifiTrace(string phase, string message, string? details = null) =>
+        LogWifiTraceCore(
+            phase,
+            message,
+            details,
+            DefaultWifiTraceMaxBytes,
+            DefaultWifiTraceRetainBytes);
+
+    internal void LogWifiTraceCore(
+        string phase,
+        string message,
+        string? details,
+        long maxBytes,
+        long retainBytes)
     {
         try
         {
-            Directory.CreateDirectory(_context.WifiDebugLogDirectory);
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxBytes);
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(retainBytes);
+
             var builder = new StringBuilder()
                 .Append(DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss.fff zzz", CultureInfo.InvariantCulture))
                 .Append(" [")
-                .Append(phase)
+                .Append(SensitiveDataMasker.Mask(phase))
                 .Append("] ")
-                .Append(message);
+                .Append(SensitiveDataMasker.Mask(message));
 
-            if (!string.IsNullOrWhiteSpace(details))
+            var maskedDetails = SensitiveDataMasker.MaskOrNull(details?.Trim());
+            if (!string.IsNullOrWhiteSpace(maskedDetails))
             {
+                if (maskedDetails.Length > MaxWifiTraceDetailsChars)
+                {
+                    maskedDetails = string.Concat(
+                        maskedDetails.AsSpan(0, MaxWifiTraceDetailsChars),
+                        "\n...[truncated]");
+                }
+
                 builder.AppendLine();
-                builder.Append(details.Trim());
+                builder.Append(maskedDetails);
             }
+
+            builder.AppendLine();
+            builder.AppendLine();
+            var payloadBytes = WifiTraceUtf8NoBom.GetBytes(builder.ToString());
 
             lock (_wifiTraceSync)
             {
-                File.AppendAllText(_context.WifiTraceLogPath, builder.ToString() + Environment.NewLine + Environment.NewLine, Encoding.UTF8);
+                if (!Directory.Exists(_context.WifiDebugLogDirectory))
+                {
+                    Directory.CreateDirectory(_context.WifiDebugLogDirectory);
+                }
+
+                long fileLength;
+                using (var stream = new FileStream(_context.WifiTraceLogPath, FileMode.Append, FileAccess.Write, FileShare.Read, bufferSize: 4096))
+                {
+                    stream.Write(payloadBytes, 0, payloadBytes.Length);
+                    fileLength = stream.Position;
+                }
+
+                if (fileLength >= maxBytes)
+                {
+                    CompactWifiTraceLocked(fileLength, retainBytes);
+                }
             }
         }
         catch
@@ -282,14 +356,146 @@ public sealed class ScrcpyWorkspaceService
         }
     }
 
-    private static int ResolveAdbServerPort(string rootPath)
+    private void CompactWifiTraceLocked(long currentFileLength, long retainBytes)
     {
-        var configuredPort = Environment.GetEnvironmentVariable(AdbServerPortEnvironmentVariable);
-        if (string.Equals(configuredPort, PrivateAdbServerPortMode, StringComparison.OrdinalIgnoreCase))
+        _wifiTraceCompactionCount++;
+
+        var bytesToRead = (int)Math.Min(currentFileLength, Math.Max(1024L, retainBytes));
+        var seekOffset = currentFileLength - bytesToRead;
+        var tail = new byte[bytesToRead];
+
+        int totalRead;
+        using (var readStream = new FileStream(_context.WifiTraceLogPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, bufferSize: 8192))
         {
-            return BuildStablePrivateAdbServerPort(rootPath);
+            if (seekOffset > 0)
+            {
+                readStream.Seek(seekOffset, SeekOrigin.Begin);
+            }
+
+            totalRead = readStream.ReadAtLeast(tail, tail.Length, throwOnEndOfStream: false);
         }
 
+        if (totalRead <= 0)
+        {
+            return;
+        }
+
+        var validTail = tail.AsSpan(0, totalRead);
+        var startIndex = seekOffset > 0 ? FindTailStartOffset(validTail) : 0;
+        var tempPath = Path.Combine(_context.WifiDebugLogDirectory, $"wifi-connect.log.{Guid.NewGuid():N}.tmp");
+
+        try
+        {
+            using (var tempStream = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, bufferSize: 8192))
+            {
+                tempStream.Write(validTail[startIndex..]);
+                tempStream.Flush(flushToDisk: true);
+            }
+
+            if (File.Exists(_context.WifiTraceLogPath))
+            {
+                File.Replace(tempPath, _context.WifiTraceLogPath, destinationBackupFileName: null, ignoreMetadataErrors: true);
+            }
+            else
+            {
+                File.Move(tempPath, _context.WifiTraceLogPath, overwrite: true);
+            }
+        }
+        catch
+        {
+            try
+            {
+                if (File.Exists(tempPath))
+                {
+                    File.Delete(tempPath);
+                }
+            }
+            catch
+            {
+                // Ignore temp cleanup errors.
+            }
+
+            throw;
+        }
+    }
+
+    private static int FindTailStartOffset(ReadOnlySpan<byte> tail)
+    {
+        for (var i = 0; i < tail.Length; i++)
+        {
+            if (i + 3 < tail.Length &&
+                tail[i] == (byte)'\r' &&
+                tail[i + 1] == (byte)'\n' &&
+                tail[i + 2] == (byte)'\r' &&
+                tail[i + 3] == (byte)'\n')
+            {
+                var candidate = i + 4;
+                if (HasNonWhitespaceRemainder(tail, candidate))
+                {
+                    return candidate;
+                }
+            }
+
+            if (i + 1 < tail.Length &&
+                tail[i] == (byte)'\n' &&
+                tail[i + 1] == (byte)'\n')
+            {
+                var candidate = i + 2;
+                if (HasNonWhitespaceRemainder(tail, candidate))
+                {
+                    return candidate;
+                }
+            }
+        }
+
+        for (var i = 0; i < tail.Length; i++)
+        {
+            if (tail[i] == (byte)'\n')
+            {
+                var candidate = i + 1;
+                if (HasNonWhitespaceRemainder(tail, candidate))
+                {
+                    return candidate;
+                }
+            }
+        }
+
+        var utf8Start = 0;
+        while (utf8Start < tail.Length && (tail[utf8Start] & 0xC0) == 0x80)
+        {
+            utf8Start++;
+        }
+
+        return utf8Start < tail.Length ? utf8Start : 0;
+    }
+
+    private static bool HasNonWhitespaceRemainder(ReadOnlySpan<byte> tail, int startIndex)
+    {
+        for (var i = startIndex; i < tail.Length; i++)
+        {
+            if (tail[i] is not ((byte)'\r' or (byte)'\n' or (byte)' ' or (byte)'\t'))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static int ResolveAdbServerPort(
+        string rootPath,
+        Func<string, string?> getEnvironmentVariable,
+        string? privatePortLockDirectory,
+        out PrivateAdbPortLease? privateLease)
+    {
+        var configuredPort = getEnvironmentVariable(AdbServerPortEnvironmentVariable);
+        if (string.Equals(configuredPort?.Trim(), PrivateAdbServerPortMode, StringComparison.OrdinalIgnoreCase))
+        {
+            privateLease = PrivateAdbPortAllocator.Acquire(rootPath, privatePortLockDirectory);
+            return privateLease.Port;
+        }
+
+        privateLease = null;
         if (int.TryParse(configuredPort, NumberStyles.Integer, CultureInfo.InvariantCulture, out var adbServerPort) &&
             adbServerPort is > 0 and <= 65535)
         {
@@ -297,17 +503,6 @@ public sealed class ScrcpyWorkspaceService
         }
 
         return DefaultAdbServerPort;
-    }
-
-    private static int BuildStablePrivateAdbServerPort(string rootPath)
-    {
-        var hash = 17;
-        foreach (var character in rootPath.ToUpperInvariant())
-        {
-            hash = unchecked((hash * 31) + character);
-        }
-
-        return 15037 + ((hash & 0x7FFFFFFF) % 900);
     }
 
     private static IReadOnlyDictionary<string, string> BuildAdbEnvironment(int adbServerPort)
@@ -443,12 +638,12 @@ public sealed class ScrcpyWorkspaceService
             }
 
             var snapshot = await GetStatusAsync(cancellationToken);
-            if (forceExternalSync || !snapshot.Devices.Any(IsOnlineNetworkDevice))
+            if (forceExternalSync && !snapshot.Devices.Any(IsOnlineDevice))
             {
                 await RunAdbSyncScriptAsync(force: true, waitSeconds: externalWaitSeconds, cancellationToken: cancellationToken);
                 snapshot = await GetStatusAsync(cancellationToken);
 
-                if (!snapshot.Devices.Any(IsOnlineNetworkDevice))
+                if (!snapshot.Devices.Any(IsOnlineDevice))
                 {
                     var history = await ReadDeviceInventoryStateAsync(cancellationToken);
                     var attempts = await SmartProbeKnownDevicesAsync(history, cancellationToken);
@@ -503,16 +698,24 @@ public sealed class ScrcpyWorkspaceService
     public async Task<Dictionary<string, Dictionary<string, string>>> ReadIniAsync(CancellationToken cancellationToken = default)
     {
         await EnsureSettingsFileExistsAsync(cancellationToken);
-
-        var legacySections = ParseIniLines(await File.ReadAllLinesAsync(_context.SettingsPath, cancellationToken));
-        var productSections = ParseIniLines(await File.ReadAllLinesAsync(_context.MirrlySettingsPath, cancellationToken));
-        return MergeSectionMaps(legacySections, TranslateProductSettings(productSections));
+        return await ReadIniCoreAsync(cancellationToken);
     }
 
     public async Task<Dictionary<string, Dictionary<string, string>>> ReadProductIniAsync(CancellationToken cancellationToken = default)
     {
         await EnsureSettingsFileExistsAsync(cancellationToken);
+        return await ReadProductIniCoreAsync(cancellationToken);
+    }
 
+    private async Task<Dictionary<string, Dictionary<string, string>>> ReadIniCoreAsync(CancellationToken cancellationToken)
+    {
+        var legacySections = ParseIniLines(await File.ReadAllLinesAsync(_context.SettingsPath, cancellationToken));
+        var productSections = ParseIniLines(await File.ReadAllLinesAsync(_context.MirrlySettingsPath, cancellationToken));
+        return MergeSectionMaps(legacySections, TranslateProductSettings(productSections));
+    }
+
+    private async Task<Dictionary<string, Dictionary<string, string>>> ReadProductIniCoreAsync(CancellationToken cancellationToken)
+    {
         var legacySections = ParseIniLines(await File.ReadAllLinesAsync(_context.SettingsPath, cancellationToken));
         var productSections = NormalizeProductSections(
             ParseIniLines(await File.ReadAllLinesAsync(_context.MirrlySettingsPath, cancellationToken)));
@@ -559,6 +762,16 @@ public sealed class ScrcpyWorkspaceService
                 return session;
             }
 
+            TryDeleteActiveSessionState();
+            return null;
+        }
+        catch (JsonException ex)
+        {
+            _errorLog?.LogError(
+                "Active scrcpy session",
+                "Файл состояния активной сессии повреждён и будет очищен.",
+                ex,
+                details: _context.ActiveSessionStatePath);
             TryDeleteActiveSessionState();
             return null;
         }
@@ -809,6 +1022,15 @@ public sealed class ScrcpyWorkspaceService
                 "Не удалось остановить private ADB server Mirrly при выходе.",
                 ex);
         }
+        finally
+        {
+            _privateAdbPortLease?.Dispose();
+        }
+    }
+
+    public void Dispose()
+    {
+        _privateAdbPortLease?.Dispose();
     }
 
     public Dictionary<string, string> GetEffectiveSectionSettings(
@@ -851,20 +1073,27 @@ public sealed class ScrcpyWorkspaceService
         CancellationToken cancellationToken = default)
     {
         var normalizedSectionName = NormalizeSectionName(sectionName);
-        var rawSections = await ReadIniAsync(cancellationToken);
-        var defaultSections = GetDefaultSettingsMap();
-        var inheritedValues = BuildInheritedSectionSettings(rawSections, normalizedSectionName, defaultSections);
-        var candidateValues = BuildCandidateValuesMap(inheritedValues, values);
-        var sanitizedValues = SanitizeResolvedSettings(normalizedSectionName, candidateValues);
-        var sanitizedNullableValues = sanitizedValues.ToDictionary(
-            pair => pair.Key,
-            pair => (string?)pair.Value,
-            StringComparer.OrdinalIgnoreCase);
-        IReadOnlyDictionary<string, string?> valuesToPersist = normalizedSectionName.Equals("global", StringComparison.OrdinalIgnoreCase)
-            ? sanitizedNullableValues
-            : CalculateSectionOverrides(normalizedSectionName, rawSections, sanitizedNullableValues, defaultSections);
 
-        await SaveIniSectionAsync(normalizedSectionName, valuesToPersist, cancellationToken);
+        await _settingsFileLock.WaitAsync(cancellationToken);
+        try
+        {
+            await EnsureSettingsFileExistsCoreAsync(cancellationToken);
+            var rawSections = await ReadIniCoreAsync(cancellationToken);
+            var valuesToPersist = ComputeEffectiveLegacyValuesToPersist(normalizedSectionName, rawSections, values);
+            var currentLines = await File.ReadAllLinesAsync(_context.SettingsPath, cancellationToken);
+            var updatedLines = PatchIniSectionLines(currentLines, normalizedSectionName, valuesToPersist);
+
+            await AtomicFileWriter.WriteAllLinesAtomicallyAsync(
+                _context.SettingsPath,
+                updatedLines,
+                new UTF8Encoding(true),
+                cancellationToken);
+            InvalidateStatusSnapshot();
+        }
+        finally
+        {
+            _settingsFileLock.Release();
+        }
     }
 
     public async Task SaveEffectiveProductSectionAsync(
@@ -873,20 +1102,28 @@ public sealed class ScrcpyWorkspaceService
         CancellationToken cancellationToken = default)
     {
         var normalizedSectionName = NormalizeSectionName(sectionName);
-        var rawSections = await ReadProductIniAsync(cancellationToken);
-        var defaultSections = GetDefaultProductSettingsMap();
-        var inheritedValues = BuildInheritedSectionSettings(rawSections, normalizedSectionName, defaultSections);
-        var candidateValues = BuildCandidateValuesMap(inheritedValues, values);
-        var sanitizedValues = SanitizeResolvedSettings(normalizedSectionName, candidateValues);
-        var sanitizedNullableValues = sanitizedValues.ToDictionary(
-            pair => pair.Key,
-            pair => (string?)pair.Value,
-            StringComparer.OrdinalIgnoreCase);
-        IReadOnlyDictionary<string, string?> valuesToPersist = normalizedSectionName.Equals("global", StringComparison.OrdinalIgnoreCase)
-            ? sanitizedNullableValues
-            : CalculateSectionOverrides(normalizedSectionName, rawSections, sanitizedNullableValues, defaultSections);
 
-        await SaveProductIniSectionAsync(normalizedSectionName, valuesToPersist, cancellationToken);
+        await _settingsFileLock.WaitAsync(cancellationToken);
+        try
+        {
+            await EnsureSettingsFileExistsCoreAsync(cancellationToken);
+            var rawSections = await ReadProductIniCoreAsync(cancellationToken);
+            var valuesToPersist = ComputeEffectiveProductValuesToPersist(normalizedSectionName, rawSections, values);
+            var targetSectionName = TranslateUiSectionNameToProductSection(normalizedSectionName);
+            var currentLines = await File.ReadAllLinesAsync(_context.MirrlySettingsPath, cancellationToken);
+            var updatedLines = PatchIniSectionLines(currentLines, targetSectionName, valuesToPersist);
+
+            await AtomicFileWriter.WriteAllLinesAtomicallyAsync(
+                _context.MirrlySettingsPath,
+                updatedLines,
+                new UTF8Encoding(true),
+                cancellationToken);
+            InvalidateStatusSnapshot();
+        }
+        finally
+        {
+            _settingsFileLock.Release();
+        }
     }
 
     public async Task SaveMirroredProductSectionAsync(
@@ -894,24 +1131,127 @@ public sealed class ScrcpyWorkspaceService
         IReadOnlyDictionary<string, string?> values,
         CancellationToken cancellationToken = default)
     {
-        await SaveEffectiveProductSectionAsync(sectionName, values, cancellationToken);
+        var normalizedSectionName = NormalizeSectionName(sectionName);
+        var productSectionName = TranslateUiSectionNameToProductSection(normalizedSectionName);
 
-        var legacyValues = TranslateProductValuesToLegacy(values);
-        if (legacyValues.Count > 0)
+        await _settingsFileLock.WaitAsync(cancellationToken);
+        try
         {
-            await SaveEffectiveSectionAsync(sectionName, legacyValues, cancellationToken);
+            await EnsureSettingsFileExistsCoreAsync(cancellationToken);
+
+            var currentLegacyLines = await File.ReadAllLinesAsync(_context.SettingsPath, cancellationToken);
+            var currentProductLines = await File.ReadAllLinesAsync(_context.MirrlySettingsPath, cancellationToken);
+
+            var legacySections = ParseIniLines(currentLegacyLines);
+            var normalizedProductSections = NormalizeProductSections(ParseIniLines(currentProductLines));
+            var rawProductSections = MergeSectionMaps(TranslateLegacySettings(legacySections), normalizedProductSections);
+            var productValuesToPersist = ComputeEffectiveProductValuesToPersist(normalizedSectionName, rawProductSections, values);
+            var updatedProductLines = PatchIniSectionLines(currentProductLines, productSectionName, productValuesToPersist);
+
+            var filesToWrite = new List<(string DestinationPath, IReadOnlyList<string> Lines)>
+            {
+                (_context.MirrlySettingsPath, updatedProductLines),
+            };
+
+            var legacyValues = TranslateProductValuesToLegacy(values);
+            if (legacyValues.Count > 0)
+            {
+                var updatedProductSections = ParseIniLines(updatedProductLines);
+                var rawLegacySections = MergeSectionMaps(legacySections, TranslateProductSettings(updatedProductSections));
+                var legacyValuesToPersist = ComputeEffectiveLegacyValuesToPersist(normalizedSectionName, rawLegacySections, legacyValues);
+                var updatedLegacyLines = PatchIniSectionLines(currentLegacyLines, normalizedSectionName, legacyValuesToPersist);
+                filesToWrite.Add((_context.SettingsPath, updatedLegacyLines));
+            }
+
+            await AtomicFileWriter.WriteAllLinesBatchAtomicallyAsync(
+                filesToWrite,
+                new UTF8Encoding(true),
+                cancellationToken);
+            InvalidateStatusSnapshot();
+        }
+        finally
+        {
+            _settingsFileLock.Release();
         }
     }
 
-    public async Task SaveIniSectionAsync(
+    private IReadOnlyDictionary<string, string?> ComputeEffectiveLegacyValuesToPersist(
+        string normalizedSectionName,
+        IReadOnlyDictionary<string, Dictionary<string, string>> rawSections,
+        IReadOnlyDictionary<string, string?> values) =>
+        ComputeEffectiveValuesToPersist(normalizedSectionName, rawSections, values, GetDefaultSettingsMap());
+
+    private IReadOnlyDictionary<string, string?> ComputeEffectiveProductValuesToPersist(
+        string normalizedSectionName,
+        IReadOnlyDictionary<string, Dictionary<string, string>> rawSections,
+        IReadOnlyDictionary<string, string?> values) =>
+        ComputeEffectiveValuesToPersist(normalizedSectionName, rawSections, values, GetDefaultProductSettingsMap());
+
+    private IReadOnlyDictionary<string, string?> ComputeEffectiveValuesToPersist(
+        string normalizedSectionName,
+        IReadOnlyDictionary<string, Dictionary<string, string>> rawSections,
+        IReadOnlyDictionary<string, string?> values,
+        IReadOnlyDictionary<string, Dictionary<string, string>> defaultSections)
+    {
+        var inheritedValues = BuildInheritedSectionSettings(rawSections, normalizedSectionName, defaultSections);
+        var candidateValues = BuildCandidateValuesMap(inheritedValues, values);
+        var sanitizedValues = SanitizeResolvedSettings(normalizedSectionName, candidateValues);
+        var sanitizedNullableValues = sanitizedValues.ToDictionary(
+            pair => pair.Key,
+            pair => (string?)pair.Value,
+            StringComparer.OrdinalIgnoreCase);
+
+        return normalizedSectionName.Equals("global", StringComparison.OrdinalIgnoreCase)
+            ? sanitizedNullableValues
+            : CalculateSectionOverrides(normalizedSectionName, rawSections, sanitizedNullableValues, defaultSections);
+    }
+
+    public Task SaveIniSectionAsync(
         string sectionName,
         IReadOnlyDictionary<string, string?> values,
-        CancellationToken cancellationToken = default)
-    {
-        await EnsureSettingsFileExistsAsync(cancellationToken);
+        CancellationToken cancellationToken = default) =>
+        SaveIniSectionCoreAsync(_context.SettingsPath, sectionName, values, cancellationToken);
 
-        var lines = (await File.ReadAllLinesAsync(_context.SettingsPath, cancellationToken)).ToList();
-        var sectionHeader = $"[{sectionName}]";
+    public Task SaveProductIniSectionAsync(
+        string sectionName,
+        IReadOnlyDictionary<string, string?> values,
+        CancellationToken cancellationToken = default) =>
+        SaveIniSectionCoreAsync(
+            _context.MirrlySettingsPath,
+            TranslateUiSectionNameToProductSection(sectionName),
+            values,
+            cancellationToken);
+
+    private async Task SaveIniSectionCoreAsync(
+        string filePath,
+        string targetSectionName,
+        IReadOnlyDictionary<string, string?> values,
+        CancellationToken cancellationToken)
+    {
+        await _settingsFileLock.WaitAsync(cancellationToken);
+        try
+        {
+            await EnsureSettingsFileExistsCoreAsync(cancellationToken);
+
+            var currentLines = await File.ReadAllLinesAsync(filePath, cancellationToken);
+            var updatedLines = PatchIniSectionLines(currentLines, targetSectionName, values);
+
+            await AtomicFileWriter.WriteAllLinesAtomicallyAsync(filePath, updatedLines, new UTF8Encoding(true), cancellationToken);
+            InvalidateStatusSnapshot();
+        }
+        finally
+        {
+            _settingsFileLock.Release();
+        }
+    }
+
+    private static List<string> PatchIniSectionLines(
+        IReadOnlyList<string> sourceLines,
+        string targetSectionName,
+        IReadOnlyDictionary<string, string?> values)
+    {
+        var lines = sourceLines.ToList();
+        var sectionHeader = $"[{targetSectionName}]";
 
         var sectionStart = lines.FindIndex(line => line.Trim().Equals(sectionHeader, StringComparison.OrdinalIgnoreCase));
         if (sectionStart < 0)
@@ -974,84 +1314,7 @@ public sealed class ScrcpyWorkspaceService
             insertionIndex++;
         }
 
-        await File.WriteAllLinesAsync(_context.SettingsPath, lines, new UTF8Encoding(true), cancellationToken);
-        InvalidateStatusSnapshot();
-    }
-
-    public async Task SaveProductIniSectionAsync(
-        string sectionName,
-        IReadOnlyDictionary<string, string?> values,
-        CancellationToken cancellationToken = default)
-    {
-        await EnsureSettingsFileExistsAsync(cancellationToken);
-
-        var lines = (await File.ReadAllLinesAsync(_context.MirrlySettingsPath, cancellationToken)).ToList();
-        var productSectionName = TranslateUiSectionNameToProductSection(sectionName);
-        var sectionHeader = $"[{productSectionName}]";
-
-        var sectionStart = lines.FindIndex(line => line.Trim().Equals(sectionHeader, StringComparison.OrdinalIgnoreCase));
-        if (sectionStart < 0)
-        {
-            if (lines.Count > 0 && !string.IsNullOrWhiteSpace(lines[^1]))
-            {
-                lines.Add(string.Empty);
-            }
-
-            lines.Add(sectionHeader);
-            sectionStart = lines.Count - 1;
-            lines.Add(string.Empty);
-        }
-
-        var sectionEnd = lines.Count;
-        for (var index = sectionStart + 1; index < lines.Count; index++)
-        {
-            var trimmed = lines[index].Trim();
-            if (trimmed.StartsWith('[') && trimmed.EndsWith(']'))
-            {
-                sectionEnd = index;
-                break;
-            }
-        }
-
-        var updatedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        for (var index = sectionStart + 1; index < sectionEnd; index++)
-        {
-            var trimmed = lines[index].Trim();
-            if (string.IsNullOrWhiteSpace(trimmed) || trimmed.StartsWith(';') || trimmed.StartsWith('#'))
-            {
-                continue;
-            }
-
-            var separatorIndex = trimmed.IndexOf('=');
-            if (separatorIndex <= 0)
-            {
-                continue;
-            }
-
-            var key = trimmed[..separatorIndex].Trim();
-            if (!values.TryGetValue(key, out var value))
-            {
-                continue;
-            }
-
-            lines[index] = $"{key} = {value ?? string.Empty}";
-            updatedKeys.Add(key);
-        }
-
-        var insertionIndex = sectionEnd;
-        foreach (var pair in values)
-        {
-            if (updatedKeys.Contains(pair.Key))
-            {
-                continue;
-            }
-
-            lines.Insert(insertionIndex, $"{pair.Key} = {pair.Value ?? string.Empty}");
-            insertionIndex++;
-        }
-
-        await File.WriteAllLinesAsync(_context.MirrlySettingsPath, lines, new UTF8Encoding(true), cancellationToken);
-        InvalidateStatusSnapshot();
+        return lines;
     }
 
     public Task<LaunchOutcome> LaunchStandardAsync(string? serial, CancellationToken cancellationToken = default) =>
@@ -1480,6 +1743,128 @@ public sealed class ScrcpyWorkspaceService
         return timeoutOutcome;
     }
 
+    public async Task<AdbConnectionOutcome> ConnectUsbAsync(
+        string? serial = null,
+        bool allowServerRestart = true,
+        CancellationToken cancellationToken = default)
+    {
+        var requestedSerial = string.IsNullOrWhiteSpace(serial) || DeviceInfo.IsNetworkSerial(serial)
+            ? null
+            : serial.Trim();
+
+        LogWifiTrace(
+            "usb-connect",
+            "Запускаю поиск и подключение телефона по USB.",
+            $"serial={requestedSerial ?? "<any>"}, allowServerRestart={allowServerRestart}");
+
+        await EnsureAdbServerReadyAsync(cancellationToken);
+
+        var devices = await GetDevicesAsync(cancellationToken);
+        var targetUsb = SelectUsbCandidate(devices, requestedSerial);
+        if (targetUsb is not null && IsOnlineDevice(targetUsb))
+        {
+            InvalidateStatusSnapshot();
+            LogWifiTrace("usb-connect", $"USB-устройство уже готово: {targetUsb.Serial}.");
+            return new AdbConnectionOutcome(
+                true,
+                $"Телефон подключён по USB: {targetUsb.FriendlyModelName}.",
+                Serial: targetUsb.Serial,
+                ExitCode: 0);
+        }
+
+        if (devices.Any(static device => !device.IsNetworkDevice && !IsOnlineDevice(device)))
+        {
+            using var reconnectTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            reconnectTimeout.CancelAfter(AdbConnectTimeout);
+            try
+            {
+                await RunAdbCommandAsync(["reconnect", "offline"], reconnectTimeout.Token);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                LogWifiTrace("usb-connect", "Команда adb reconnect offline превысила таймаут.");
+            }
+
+            await Task.Delay(800, cancellationToken);
+            devices = await GetDevicesAsync(cancellationToken);
+            targetUsb = SelectUsbCandidate(devices, requestedSerial);
+        }
+
+        if ((targetUsb is null || !IsOnlineDevice(targetUsb)) &&
+            allowServerRestart &&
+            !devices.Any(IsOnlineDevice))
+        {
+            LogWifiTrace("usb-connect", "Готовое USB-устройство не найдено, перезапускаю private ADB server.");
+            await RestartPrivateAdbServerAsync(cancellationToken);
+            await Task.Delay(1000, cancellationToken);
+            devices = await GetDevicesAsync(cancellationToken);
+            targetUsb = SelectUsbCandidate(devices, requestedSerial);
+        }
+
+        InvalidateStatusSnapshot();
+
+        if (targetUsb is not null && IsOnlineDevice(targetUsb))
+        {
+            LogWifiTrace("usb-connect", $"USB-устройство подключено: {targetUsb.Serial}.");
+            return new AdbConnectionOutcome(
+                true,
+                "Телефон подключён по USB и готов к запуску.",
+                Serial: targetUsb.Serial,
+                ExitCode: 0);
+        }
+
+        if (targetUsb is not null)
+        {
+            var normalizedStatus = targetUsb.Status.Trim().ToLowerInvariant();
+            var statusMessage = normalizedStatus switch
+            {
+                "unauthorized" => "Телефон найден по USB, но отладка не подтверждена. Разблокируйте экран телефона и нажмите «Разрешить отладку по USB» (отметьте «Всегда разрешать для этого компьютера»), затем повторите.",
+                "offline" => "USB-соединение в статусе offline. Переподключите кабель или выберите на телефоне режим USB «Передача файлов» и повторите.",
+                "no permissions" => "Нет прав доступа к USB-устройству ADB. Проверьте USB-драйвер телефона и режим «Передача файлов».",
+                _ => $"Телефон найден по USB, но статус сейчас: {targetUsb.Status}. Проверьте разрешение отладки и режим USB на телефоне.",
+            };
+
+            LogWifiTrace("usb-connect", $"USB-устройство в статусе {targetUsb.Status}.", targetUsb.Serial);
+            return new AdbConnectionOutcome(
+                false,
+                statusMessage,
+                Serial: targetUsb.Serial);
+        }
+
+        LogWifiTrace("usb-connect", "USB-устройство не обнаружено.");
+        return new AdbConnectionOutcome(
+            false,
+            "Телефон по USB не найден. Проверьте кабель с передачей данных, включите «Отладка по USB» в меню «Для разработчиков» и выберите режим «Передача файлов».");
+    }
+
+    private static DeviceInfo? SelectUsbCandidate(IReadOnlyList<DeviceInfo> devices, string? preferredSerial)
+    {
+        var usbDevices = devices
+            .Where(static device => !device.IsNetworkDevice)
+            .ToList();
+
+        if (usbDevices.Count == 0)
+        {
+            return null;
+        }
+
+        if (!string.IsNullOrWhiteSpace(preferredSerial))
+        {
+            var exact = usbDevices.FirstOrDefault(device =>
+                device.Serial.Equals(preferredSerial, StringComparison.OrdinalIgnoreCase));
+            if (exact is not null)
+            {
+                return exact;
+            }
+        }
+
+        return usbDevices
+            .OrderByDescending(IsOnlineDevice)
+            .ThenByDescending(static device => device.Status.Equals("unauthorized", StringComparison.OrdinalIgnoreCase))
+            .ThenByDescending(static device => device.Status.Equals("offline", StringComparison.OrdinalIgnoreCase))
+            .FirstOrDefault();
+    }
+
     public async Task<bool> AdbDisconnectAsync(string? endpoint = null, CancellationToken cancellationToken = default)
     {
         LogWifiTrace("adb-disconnect", string.IsNullOrWhiteSpace(endpoint) ? "Отключаю все сетевые устройства." : $"Отключаю {endpoint}.");
@@ -1505,17 +1890,28 @@ public sealed class ScrcpyWorkspaceService
 
     public async Task<bool> AdbPairAsync(string endpoint, string code, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(endpoint) || string.IsNullOrWhiteSpace(code)) return false;
+        var normalizedEndpoint = endpoint?.Trim() ?? string.Empty;
+        var normalizedCode = code?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(normalizedEndpoint) ||
+            string.IsNullOrWhiteSpace(normalizedCode) ||
+            normalizedEndpoint.StartsWith('-') ||
+            normalizedCode.IndexOfAny(['\r', '\n']) >= 0)
+        {
+            return false;
+        }
 
-        LogWifiTrace("adb-pair", $"Пробую pairing для {endpoint}.");
-        var result = await RunAdbCommandAsync(["pair", endpoint, code.Trim()], cancellationToken);
+        LogWifiTrace("adb-pair", $"Пробую pairing для {normalizedEndpoint}.");
+        var result = await RunAdbCommandAsync(
+            ["pair", normalizedEndpoint],
+            cancellationToken,
+            standardInput: string.Concat(normalizedCode, "\n"));
 
         var output = string.Join('\n', result.StdOut, result.StdErr);
         var paired = result.ExitCode == 0 && output.Contains("Successfully paired", StringComparison.OrdinalIgnoreCase);
         if (paired)
         {
             await RememberInventoryEndpointAsync(
-                endpoint,
+                normalizedEndpoint,
                 string.Empty,
                 "ADB pairing endpoint",
                 "Сопряжено",
@@ -1528,10 +1924,14 @@ public sealed class ScrcpyWorkspaceService
             InvalidateStatusSnapshot();
         }
 
+        var sanitizedOutput = output
+            .Replace(normalizedCode, "***", StringComparison.Ordinal)
+            .Trim();
+
         LogWifiTrace(
             "adb-pair",
-            paired ? $"Pairing прошел для {endpoint}." : $"Pairing не прошел для {endpoint}.",
-            output.Trim());
+            paired ? $"Pairing прошел для {normalizedEndpoint}." : $"Pairing не прошел для {normalizedEndpoint}.",
+            sanitizedOutput);
 
         return paired;
     }
@@ -1639,6 +2039,13 @@ public sealed class ScrcpyWorkspaceService
             while (DateTimeOffset.UtcNow < syncDeadline && !cancellationToken.IsCancellationRequested)
             {
                 var devices = await GetDevicesAsync(cancellationToken);
+                if (string.IsNullOrWhiteSpace(endpoint) && devices.Any(IsOnlineUsbDevice))
+                {
+                    InvalidateStatusSnapshot();
+                    LogWifiTrace("adb-sync", "Sync увидел активное USB-устройство.");
+                    return;
+                }
+
                 var onlineNetworkDevices = devices.Where(IsOnlineNetworkDevice).ToList();
                 if (onlineNetworkDevices.Count > 0)
                 {
@@ -1978,10 +2385,7 @@ public sealed class ScrcpyWorkspaceService
                         Ydpi = displayInfo.Ydpi,
                     };
 
-                    Directory.CreateDirectory(Path.GetDirectoryName(_context.ActiveSessionStatePath)!);
-                    await using var stream = new FileStream(_context.ActiveSessionStatePath, FileMode.Create, FileAccess.Write, FileShare.Read);
-                    await JsonSerializer.SerializeAsync(stream, session, JsonOptions, cancellationToken);
-                    await stream.FlushAsync(cancellationToken);
+                    await WriteActiveSessionStateAtomicallyAsync(session, cancellationToken);
 
                     return ActiveSessionTrackingResult.WindowReady(process.Id, windowHandle.ToInt64());
                 }
@@ -2010,6 +2414,15 @@ public sealed class ScrcpyWorkspaceService
             return ActiveSessionTrackingResult.Unknown(processId);
         }
     }
+
+    internal Task WriteActiveSessionStateAtomicallyAsync(
+        LegacySessionProcessState session,
+        CancellationToken cancellationToken = default) =>
+        AtomicFileWriter.WriteJsonAtomicallyAsync(
+            _context.ActiveSessionStatePath,
+            session,
+            JsonOptions,
+            cancellationToken);
 
     private static Dictionary<string, string?> CalculateSectionOverrides(
         string sectionName,
@@ -2553,23 +2966,40 @@ public sealed class ScrcpyWorkspaceService
 
     private async Task EnsureSettingsFileExistsAsync(CancellationToken cancellationToken)
     {
-        var legacyExists = File.Exists(_context.SettingsPath);
-        var productExists = File.Exists(_context.MirrlySettingsPath);
-        if (legacyExists && productExists)
+        if (File.Exists(_context.SettingsPath) && File.Exists(_context.MirrlySettingsPath))
         {
             return;
         }
 
-        if (!legacyExists)
+        await _settingsFileLock.WaitAsync(cancellationToken);
+        try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(_context.SettingsPath)!);
-            await File.WriteAllTextAsync(_context.SettingsPath, DefaultSettingsTemplate, new UTF8Encoding(true), cancellationToken);
+            await EnsureSettingsFileExistsCoreAsync(cancellationToken);
+        }
+        finally
+        {
+            _settingsFileLock.Release();
+        }
+    }
+
+    private async Task EnsureSettingsFileExistsCoreAsync(CancellationToken cancellationToken)
+    {
+        if (!File.Exists(_context.SettingsPath))
+        {
+            await AtomicFileWriter.WriteAllTextAtomicallyAsync(
+                _context.SettingsPath,
+                DefaultSettingsTemplate,
+                new UTF8Encoding(true),
+                cancellationToken);
         }
 
-        if (!productExists)
+        if (!File.Exists(_context.MirrlySettingsPath))
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(_context.MirrlySettingsPath)!);
-            await File.WriteAllTextAsync(_context.MirrlySettingsPath, DefaultMirrlySettingsTemplate, new UTF8Encoding(true), cancellationToken);
+            await AtomicFileWriter.WriteAllTextAtomicallyAsync(
+                _context.MirrlySettingsPath,
+                DefaultMirrlySettingsTemplate,
+                new UTF8Encoding(true),
+                cancellationToken);
         }
     }
 
@@ -2616,13 +3046,15 @@ public sealed class ScrcpyWorkspaceService
     private async Task<ProcessResult> RunAdbCommandAsync(
         IReadOnlyList<string> arguments,
         CancellationToken cancellationToken,
-        bool allowRecovery = true)
+        bool allowRecovery = true,
+        string? standardInput = null)
     {
         var result = await _processRunner.RunAsync(
             _context.AdbPath,
             BuildAdbArguments(arguments),
             _context.RootPath,
             _adbEnvironment,
+            standardInput,
             cancellationToken);
 
         if (!allowRecovery || !ShouldRecoverAdbCommand(result))
@@ -2636,6 +3068,7 @@ public sealed class ScrcpyWorkspaceService
             BuildAdbArguments(arguments),
             _context.RootPath,
             _adbEnvironment,
+            standardInput,
             cancellationToken);
     }
 
@@ -2867,7 +3300,7 @@ public sealed class ScrcpyWorkspaceService
         CancellationToken cancellationToken)
     {
         if (DateTimeOffset.UtcNow < _suppressAutoReconnectUntilUtc ||
-            devices.Any(IsOnlineNetworkDevice) ||
+            devices.Any(IsOnlineDevice) ||
             DateTimeOffset.UtcNow - _lastAutoReconnectAttemptUtc < AutoReconnectCooldown)
         {
             return false;
@@ -3194,9 +3627,14 @@ public sealed class ScrcpyWorkspaceService
     private static bool IsMdnsAliasSerial(string serial) =>
         serial.Contains("._adb-tls-connect._tcp", StringComparison.OrdinalIgnoreCase);
 
+    private static bool IsOnlineDevice(DeviceInfo device) =>
+        device.Status.Equals("device", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsOnlineUsbDevice(DeviceInfo device) =>
+        IsOnlineDevice(device) && device.HasUsbTransport;
+
     private static bool IsOnlineNetworkDevice(DeviceInfo device) =>
-        device.Status.Equals("device", StringComparison.OrdinalIgnoreCase) &&
-        device.HasNetworkTransport;
+        IsOnlineDevice(device) && device.HasNetworkTransport;
 
     private static string GetNetworkSerial(DeviceInfo device) =>
         FirstNonEmpty(device.NetworkSerial, device.IsNetworkDevice ? device.Serial : string.Empty, device.Serial);
@@ -3528,7 +3966,7 @@ public sealed class ScrcpyWorkspaceService
                 candidate.Source,
                 connected
                     ? $"Smart probe подключил {SensitiveDataMasker.Mask(candidate.Endpoint)} через {candidate.Source}."
-                    : $"Проверил {SensitiveDataMasker.Mask(candidate.Endpoint)} через {candidate.Source}: {FirstNonEmpty(output, "нет ответа ADB")}",
+                    : $"Проверил {SensitiveDataMasker.Mask(candidate.Endpoint)} через {candidate.Source}: {SensitiveDataMasker.Mask(FirstNonEmpty(output, "нет ответа ADB"))}",
                 attemptedAt,
                 connected ? candidate.Endpoint : string.Empty,
                 candidate.Rank,
@@ -3554,7 +3992,7 @@ public sealed class ScrcpyWorkspaceService
                 candidate.Endpoint,
                 false,
                 candidate.Source,
-                $"Проверил {SensitiveDataMasker.Mask(candidate.Endpoint)} через {candidate.Source}: {ex.Message}",
+                $"Проверил {SensitiveDataMasker.Mask(candidate.Endpoint)} через {candidate.Source}: {SensitiveDataMasker.Mask(ex.Message)}",
                 attemptedAt,
                 string.Empty,
                 candidate.Rank,
@@ -3712,6 +4150,19 @@ public sealed class ScrcpyWorkspaceService
         {
             var identity = FirstNonEmpty(device.StableIdentity, device.Serial);
             var endpoint = FirstNonEmpty(device.NetworkSerial, device.IsNetworkDevice ? device.Serial : string.Empty);
+            var isOnline = device.Status.Equals("device", StringComparison.OrdinalIgnoreCase);
+            var canReconnectUsb = !device.IsNetworkDevice && !isOnline;
+            var lastResult = isOnline
+                ? "Телефон сейчас виден ADB и готов к запуску."
+                : !device.IsNetworkDevice
+                    ? device.Status.Trim().ToLowerInvariant() switch
+                    {
+                        "unauthorized" => "Телефон виден по USB, но ждёт подтверждения отладки на экране. Разрешите отладку и нажмите «Подключить».",
+                        "offline" => "USB-соединение в статусе offline. Нажмите «Подключить» для adb reconnect или переподключите кабель.",
+                        _ => $"ADB видит телефон по USB, но статус сейчас: {device.Status}."
+                    }
+                    : $"ADB видит телефон, но статус сейчас: {device.Status}.";
+
             var item = new DeviceInventoryItem
             {
                 InventoryId = $"adb:{identity}",
@@ -3725,18 +4176,16 @@ public sealed class ScrcpyWorkspaceService
                 Endpoint = endpoint,
                 Serial = device.Serial,
                 StableIdentity = identity,
-                LastResult = device.Status.Equals("device", StringComparison.OrdinalIgnoreCase)
-                    ? "Телефон сейчас виден ADB и готов к запуску."
-                    : $"ADB видит телефон, но статус сейчас: {device.Status}.",
+                LastResult = lastResult,
                 FirstSeenAt = observedAt,
                 LastSeenAt = observedAt,
-                IsCurrent = device.Status.Equals("device", StringComparison.OrdinalIgnoreCase),
+                IsCurrent = isOnline,
                 IsAvailable = true,
                 IsRemembered = false,
                 IsMdns = false,
-                CanConnect = false,
-                CanLaunch = device.Status.Equals("device", StringComparison.OrdinalIgnoreCase),
-                StatusRank = device.Status.Equals("device", StringComparison.OrdinalIgnoreCase) ? 0 : 15,
+                CanConnect = canReconnectUsb,
+                CanLaunch = isOnline,
+                StatusRank = isOnline ? 0 : 15,
             };
 
             UpsertDeviceInventoryItem(items, previous, item, observedAt);
@@ -4051,12 +4500,6 @@ public sealed class ScrcpyWorkspaceService
     {
         try
         {
-            var stateDirectory = Path.GetDirectoryName(_context.DeviceInventoryStatePath);
-            if (!string.IsNullOrWhiteSpace(stateDirectory))
-            {
-                Directory.CreateDirectory(stateDirectory);
-            }
-
             var payload = new DeviceInventoryStateJson
             {
                 Devices = items
@@ -4081,13 +4524,11 @@ public sealed class ScrcpyWorkspaceService
                     .ToList(),
             };
 
-            await using var stream = new FileStream(
+            await AtomicFileWriter.WriteJsonAtomicallyAsync(
                 _context.DeviceInventoryStatePath,
-                FileMode.Create,
-                FileAccess.Write,
-                FileShare.Read);
-            await JsonSerializer.SerializeAsync(stream, payload, JsonOptions, cancellationToken);
-            await stream.FlushAsync(cancellationToken);
+                payload,
+                JsonOptions,
+                cancellationToken);
         }
         catch (Exception ex)
         {
@@ -4162,12 +4603,6 @@ public sealed class ScrcpyWorkspaceService
     {
         try
         {
-            var stateDirectory = Path.GetDirectoryName(_context.DeviceInventoryStatePath);
-            if (!string.IsNullOrWhiteSpace(stateDirectory))
-            {
-                Directory.CreateDirectory(stateDirectory);
-            }
-
             var payload = new DeviceInventoryStateJson
             {
                 Devices = records
@@ -4177,13 +4612,11 @@ public sealed class ScrcpyWorkspaceService
                     .ToList(),
             };
 
-            await using var stream = new FileStream(
+            await AtomicFileWriter.WriteJsonAtomicallyAsync(
                 _context.DeviceInventoryStatePath,
-                FileMode.Create,
-                FileAccess.Write,
-                FileShare.Read);
-            await JsonSerializer.SerializeAsync(stream, payload, JsonOptions, cancellationToken);
-            await stream.FlushAsync(cancellationToken);
+                payload,
+                JsonOptions,
+                cancellationToken);
         }
         catch (Exception ex)
         {
@@ -4219,12 +4652,6 @@ public sealed class ScrcpyWorkspaceService
             return;
         }
 
-        var stateDirectory = Path.GetDirectoryName(_context.LastDeviceStatePath);
-        if (!string.IsNullOrWhiteSpace(stateDirectory))
-        {
-            Directory.CreateDirectory(stateDirectory);
-        }
-
         var payload = new LastDeviceJson
         {
             Endpoint = endpoint.Trim(),
@@ -4233,7 +4660,11 @@ public sealed class ScrcpyWorkspaceService
         };
 
         var json = JsonSerializer.Serialize(payload, JsonOptions);
-        await File.WriteAllTextAsync(_context.LastDeviceStatePath, json, new UTF8Encoding(true), cancellationToken);
+        await AtomicFileWriter.WriteAllTextAtomicallyAsync(
+            _context.LastDeviceStatePath,
+            json,
+            new UTF8Encoding(true),
+            cancellationToken);
     }
 
     private static List<DeviceInfo> ParseDevices(string output)
@@ -5220,6 +5651,13 @@ window.always_on_top = false
 window.borderless = false
 window.title =
 window.shortcut_mod =
+hotkeys.enabled = true
+hotkeys.toggle_window = Ctrl+Alt+M
+hotkeys.toggle_stream = Ctrl+Alt+S
+hotkeys.screenshot = Ctrl+Alt+P
+hotkeys.toggle_phone_screen = Ctrl+Alt+O
+hotkeys.detached_fullscreen = F11
+hotkeys.detached_always_on_top = Ctrl+Alt+T
 window.width = 0
 window.height = 0
 device.stay_awake = false
@@ -5227,6 +5665,7 @@ device.turn_screen_off_on_start = false
 device.show_touches = false
 device.screen_off_timeout =
 system.disable_screensaver = false
+tray.icon_style = color
 diagnostics.print_fps = false
 recording.path =
 recording.format =

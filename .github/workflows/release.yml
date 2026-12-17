@@ -1,0 +1,161 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and attach (for manual run)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Setup MSYS2 MinGW64
+        id: msys2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: false
+          install: >-
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-cmake
+            mingw-w64-x86_64-make
+            mingw-w64-x86_64-pkgconf
+            mingw-w64-x86_64-sdl3
+            mingw-w64-x86_64-ffmpeg
+
+      - name: Run automated tests (Release x64)
+        run: dotnet test _dev/_app/Mirrly.Tests/Mirrly.Tests.csproj -c Release -p:Platform=x64
+
+      - name: Prepare optional signing materials
+        id: signing
+        env:
+          WINDOWS_SIGN_CERT_BASE64: ${{ secrets.WINDOWS_SIGN_CERT_BASE64 }}
+          WINDOWS_SIGN_CERT_PASSWORD: ${{ secrets.WINDOWS_SIGN_CERT_PASSWORD }}
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_KEY_ID: ${{ secrets.GPG_KEY_ID }}
+        run: |
+          $certPath = ""
+          if (-not [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGN_CERT_BASE64)) {
+            $certPath = Join-Path $env:RUNNER_TEMP "mirrly-sign.pfx"
+            [System.IO.File]::WriteAllBytes($certPath, [Convert]::FromBase64String($env:WINDOWS_SIGN_CERT_BASE64))
+          }
+          "cert_path=$certPath" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+          $gpgKeyId = ""
+          if (-not [string]::IsNullOrWhiteSpace($env:GPG_PRIVATE_KEY)) {
+            $gpgKeyFile = Join-Path $env:RUNNER_TEMP "mirrly-gpg.key"
+            [System.IO.File]::WriteAllText($gpgKeyFile, $env:GPG_PRIVATE_KEY, [System.Text.UTF8Encoding]::new($false))
+            gpg --batch --import $gpgKeyFile
+            if ($LASTEXITCODE -ne 0) { throw "Failed to import GPG key" }
+            $gpgKeyId = $env:GPG_KEY_ID
+          }
+          "gpg_key_id=$gpgKeyId" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Build Portable Release
+        env:
+          MIRRLY_SIGN_CERT_PASSWORD: ${{ secrets.WINDOWS_SIGN_CERT_PASSWORD }}
+        run: |
+          $buildArgs = @{
+            Configuration = "Release"
+            Platform      = "x64"
+            Msys2Root     = "${{ steps.msys2.outputs.msys2-location }}"
+          }
+          if (-not [string]::IsNullOrWhiteSpace("${{ steps.signing.outputs.cert_path }}")) {
+            $buildArgs["SignCertPath"] = "${{ steps.signing.outputs.cert_path }}"
+          }
+          if (-not [string]::IsNullOrWhiteSpace("${{ steps.signing.outputs.gpg_key_id }}")) {
+            $buildArgs["GpgKeyId"] = "${{ steps.signing.outputs.gpg_key_id }}"
+          }
+          & _dev/scripts/build-portable-release.ps1 @buildArgs
+
+      - name: Build Installer Release
+        env:
+          MIRRLY_SIGN_CERT_PASSWORD: ${{ secrets.WINDOWS_SIGN_CERT_PASSWORD }}
+        run: |
+          $buildArgs = @{
+            Configuration     = "Release"
+            Platform          = "x64"
+            SkipNativeRebuild = $true
+          }
+          if (-not [string]::IsNullOrWhiteSpace("${{ steps.signing.outputs.cert_path }}")) {
+            $buildArgs["SignCertPath"] = "${{ steps.signing.outputs.cert_path }}"
+          }
+          if (-not [string]::IsNullOrWhiteSpace("${{ steps.signing.outputs.gpg_key_id }}")) {
+            $buildArgs["GpgKeyId"] = "${{ steps.signing.outputs.gpg_key_id }}"
+          }
+          & _dev/scripts/build-installer-release.ps1 @buildArgs
+
+      - name: Generate build provenance attestation
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            _release/Mirrly-Portable-win-x64.zip
+            _release/Mirrly-Setup-win-x64.exe
+            _release/SHA256SUMS.txt
+
+      - name: Upload GitHub Release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DISPATCH_TAG: ${{ inputs.tag }}
+        run: |
+          $tag = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME } else { $env:DISPATCH_TAG }
+          if ([string]::IsNullOrWhiteSpace($tag)) {
+            throw "Release tag was not resolved."
+          }
+
+          $assets = @(
+            "_release/Mirrly-Portable-win-x64.zip",
+            "_release/Mirrly-Setup-win-x64.exe",
+            "_release/SHA256SUMS.txt"
+          )
+          if (Test-Path -LiteralPath "_release/SHA256SUMS.txt.asc") {
+            $assets += "_release/SHA256SUMS.txt.asc"
+          }
+
+          $existing = gh release view $tag --json assets 2>$null | ConvertFrom-Json
+          if ($LASTEXITCODE -eq 0 -and $null -ne $existing) {
+            $hasExe = @($existing.assets | Where-Object { $_.name -eq "Mirrly-Setup-win-x64.exe" }).Count -gt 0
+            if ($env:GITHUB_REF_TYPE -eq "tag" -and $hasExe) {
+              Write-Host "Release $tag already has verified artifacts; skipping clobber."
+            } else {
+              gh release upload $tag @assets --clobber
+            }
+          } else {
+            gh release create $tag @assets --title "Mirrly $tag" --generate-notes
+          }
+
+      - name: Cleanup temporary signing materials
+        if: always()
+        run: |
+          foreach ($tempFile in @("mirrly-sign.pfx", "mirrly-gpg.key")) {
+            $path = Join-Path $env:RUNNER_TEMP $tempFile
+            if (Test-Path -LiteralPath $path) {
+              Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+            }
+          }

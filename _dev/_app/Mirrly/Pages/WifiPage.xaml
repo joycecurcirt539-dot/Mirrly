@@ -9,185 +9,231 @@
 
     <Page.Resources>
         <converters:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
-        <SolidColorBrush x:Key="QrPanelTitleBrush" Color="#F3EFE6" />
-        <SolidColorBrush x:Key="QrPanelMutedBrush" Color="#BDB6AA" />
-        <SolidColorBrush x:Key="QrFrameTrackBrush" Color="#343434" />
-        <SolidColorBrush x:Key="QrFrameProgressBrush" Color="#A79A83" />
     </Page.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Padding="{StaticResource PagePadding}" Spacing="24">
+        <StackPanel Padding="{StaticResource PagePadding}" Spacing="14">
 
-            <!-- Main Discovery Hub -->
-            <Grid ColumnSpacing="24">
+            <!-- Compact Header -->
+            <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="340" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <!-- Left: Unified Device List & QR Hub -->
-                <StackPanel Spacing="24">
-                    <!-- QR Pairing Hub (Automated) -->
-                    <Border CornerRadius="{StaticResource CardCornerRadius}" Padding="1" Background="Transparent">
-                        <Border CornerRadius="{StaticResource CardCornerRadius}" Padding="24" Background="Transparent">
-                            <Grid ColumnSpacing="32">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Text="Wi‑Fi Хаб" Style="{StaticResource PremiumPageTitleStyle}" />
+                    <TextBlock x:Name="WifiStatusText" Text="Поиск беспроводных устройств..." Style="{StaticResource PremiumSubtitleStyle}" />
+                </StackPanel>
 
-                                <Grid Width="252" Height="252" VerticalAlignment="Center">
-                                    <Path
-                                        Data="M 28,3 L 224,3 Q 249,3 249,28 L 249,224 Q 249,249 224,249 L 28,249 Q 3,249 3,224 L 3,28 Q 3,3 28,3"
-                                        Stroke="{StaticResource QrFrameTrackBrush}"
-                                        StrokeThickness="6"
-                                        StrokeLineJoin="Round"
-                                        StrokeStartLineCap="Round"
-                                        StrokeEndLineCap="Round" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Button
+                        x:Name="RefreshWifiButton"
+                        Click="RefreshButton_Click"
+                        Padding="12,7"
+                        ToolTipService.ToolTip="Обновить поиск по сети">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon x:Name="RefreshWifiIcon" Glyph="&#xE72C;" FontSize="12" />
+                            <TextBlock Text="Обновить" FontSize="12.5" />
+                        </StackPanel>
+                    </Button>
+                    <Button
+                        Click="DisconnectAllButton_Click"
+                        Style="{StaticResource MirrlyDangerButtonStyle}"
+                        Padding="12,7"
+                        ToolTipService.ToolTip="Отключить все Wi-Fi устройства">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE711;" FontSize="11.5" />
+                            <TextBlock Text="Отключить все" FontSize="12.5" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
 
-                                    <Path
-                                        x:Name="QrFrameProgressPath"
-                                        Data="M 28,3 L 224,3 Q 249,3 249,28 L 249,224 Q 249,249 224,249 L 28,249 Q 3,249 3,224 L 3,28 Q 3,3 28,3"
-                                        Stroke="{StaticResource QrFrameProgressBrush}"
-                                        StrokeThickness="6"
-                                        StrokeLineJoin="Round"
-                                        StrokeStartLineCap="Round"
-                                        StrokeEndLineCap="Round"
-                                        StrokeDashArray="0,194" />
+            <!-- Main Two-Column Grid -->
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="320" />
+                </Grid.ColumnDefinitions>
 
-                                    <Border
-                                        Background="White"
-                                        CornerRadius="10"
-                                        Padding="4"
-                                        BorderBrush="#383631"
-                                        BorderThickness="2"
-                                        HorizontalAlignment="Center"
-                                        VerticalAlignment="Center">
-                                        <Image
-                                            x:Name="QrImage"
-                                            Width="216"
-                                            Height="216"
-                                            Stretch="Uniform"
-                                            IsHitTestVisible="False" />
-                                    </Border>
-                                </Grid>
+                <!-- Left: QR Pairing + Discovered Devices -->
+                <StackPanel Spacing="14">
+                    <Border Style="{StaticResource MirrlyCompactCardStyle}" Padding="16">
+                        <Grid ColumnSpacing="20">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
 
-                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="12">
-                                    <TextBlock Text="Подключение по QR" Style="{StaticResource MirrlyTextLargeStyle}" Foreground="{StaticResource QrPanelTitleBrush}" />
-                                    <TextBlock Text="Откройте на телефоне беспроводную отладку и выберите подключение по QR-коду."
-                                               Style="{StaticResource MirrlyTextMediumStyle}" Foreground="{StaticResource QrPanelMutedBrush}" />
-                                    <ProgressBar x:Name="QrProgressBar" IsIndeterminate="True" Visibility="Collapsed" />
-                                    <TextBlock x:Name="QrStatusText" Text="Готовлю QR-код..." Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" Foreground="{StaticResource QrFrameProgressBrush}" />
-                                    <Button
-                                        Click="RegenerateQrButton_Click"
-                                        HorizontalAlignment="Left"
-                                        Background="Transparent"
-                                        Foreground="{StaticResource QrPanelTitleBrush}"
-                                        BorderBrush="#45423B">
-                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                            <FontIcon Glyph="&#xE72C;" FontSize="12" />
-                                            <TextBlock Text="Показать новый код" Style="{StaticResource MirrlyTextMediumStyle}" />
-                                        </StackPanel>
-                                    </Button>
-                                </StackPanel>
+                            <Grid Width="204" Height="204" VerticalAlignment="Center">
+                                <Path
+                                    Data="M 22,3 L 182,3 Q 201,3 201,22 L 201,182 Q 201,201 182,201 L 22,201 Q 3,201 3,182 L 3,22 Q 3,3 22,3"
+                                    Stroke="#232B39"
+                                    StrokeThickness="5"
+                                    StrokeLineJoin="Round"
+                                    StrokeStartLineCap="Round"
+                                    StrokeEndLineCap="Round" />
+
+                                <Path
+                                    x:Name="QrFrameProgressPath"
+                                    Data="M 22,3 L 182,3 Q 201,3 201,22 L 201,182 Q 201,201 182,201 L 22,201 Q 3,201 3,182 L 3,22 Q 3,3 22,3"
+                                    Stroke="{StaticResource MirrlyAccentBrush}"
+                                    StrokeThickness="5"
+                                    StrokeLineJoin="Round"
+                                    StrokeStartLineCap="Round"
+                                    StrokeEndLineCap="Round"
+                                    StrokeDashArray="0,194" />
+
+                                <Border
+                                    Background="#F7F9FC"
+                                    CornerRadius="12"
+                                    Padding="3"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center">
+                                    <Image
+                                        x:Name="QrImage"
+                                        Width="172"
+                                        Height="172"
+                                        Stretch="Uniform"
+                                        IsHitTestVisible="False" />
+                                </Border>
                             </Grid>
-                        </Border>
+
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="10">
+                                <TextBlock Text="ПОДКЛЮЧЕНИЕ ПО QR" Style="{StaticResource MirrlySectionLabelStyle}" />
+                                <TextBlock
+                                    Text="Беспроводная отладка → Подключение по QR-коду на телефоне."
+                                    Style="{StaticResource MirrlyTextMediumStyle}" />
+                                <ProgressBar x:Name="QrProgressBar" IsIndeterminate="True" Visibility="Collapsed" />
+                                <TextBlock
+                                    x:Name="QrStatusText"
+                                    Text="Подготовка кода..."
+                                    Style="{StaticResource MirrlyTextSmallStyle}"
+                                    FontWeight="SemiBold"
+                                    Foreground="{StaticResource MirrlyAccentBrush}" />
+                                <Button
+                                    x:Name="RegenerateQrButton"
+                                    Click="RegenerateQrButton_Click"
+                                    HorizontalAlignment="Left"
+                                    Padding="12,7">
+                                    <StackPanel Orientation="Horizontal" Spacing="7">
+                                        <FontIcon x:Name="RegenerateQrIcon" Glyph="&#xE72C;" FontSize="12" />
+                                        <TextBlock Text="Новый код" FontSize="12.5" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
                     </Border>
 
-                    <Border Style="{StaticResource GlassCardStyle}" Background="Transparent">
-                        <StackPanel Spacing="16">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Spacing="2">
-                                    <TextBlock Text="Найденные устройства" Style="{StaticResource MirrlyTextLargeStyle}" />
-                                    <TextBlock x:Name="WifiStatusText" Text="Загрузка..." Style="{StaticResource MirrlyTextSmallStyle}" />
+                    <!-- Discovered List -->
+                    <Border Style="{StaticResource MirrlyCompactCardStyle}">
+                        <StackPanel Spacing="10">
+                            <TextBlock Text="НАЙДЕННЫЕ УСТРОЙСТВА" Style="{StaticResource MirrlySectionLabelStyle}" />
+
+                            <Border
+                                x:Name="WifiDiscoveryEmptyState"
+                                Padding="16,22"
+                                CornerRadius="10"
+                                BorderThickness="1"
+                                BorderBrush="{StaticResource MirrlyHairlineBrush}"
+                                Background="#0F141C">
+                                <StackPanel Spacing="5" HorizontalAlignment="Center">
+                                    <FontIcon Glyph="&#xE701;" FontSize="20" Foreground="{StaticResource MirrlyTextMutedBrush}" HorizontalAlignment="Center" />
+                                    <TextBlock
+                                        Text="Беспроводные устройства не найдены"
+                                        Style="{StaticResource MirrlyTextMediumStyle}"
+                                        FontWeight="SemiBold"
+                                        HorizontalAlignment="Center" />
+                                    <TextBlock
+                                        Text="Отсканируйте QR-код выше или выполните сопряжение по коду справа."
+                                        Style="{StaticResource MirrlyTextSmallStyle}"
+                                        HorizontalAlignment="Center" />
                                 </StackPanel>
+                            </Border>
 
-                                <Button
-                                    x:Name="WifiSensitiveToggleButton"
-                                    Grid.Column="1"
-                                    Padding="10,6"
-                                    Margin="0,0,8,0"
-                                    Click="ToggleSensitiveButton_Click"
-                                    ToolTipService.ToolTip="Показать или скрыть личные данные">
-                                    <FontIcon x:Name="WifiSensitiveToggleIcon" Glyph="&#xE890;" />
-                                </Button>
-                            </Grid>
-
-                            <ListView x:Name="DiscoveryListView"
-                                      SelectionMode="None"
-                                      Style="{StaticResource PremiumListViewStyle}"
-                                      MinHeight="200">
+                            <ListView
+                                x:Name="DiscoveryListView"
+                                SelectionMode="None"
+                                Style="{StaticResource PremiumListViewStyle}"
+                                Visibility="Collapsed"
+                                MinHeight="0">
+                                <ListView.ItemContainerStyle>
+                                    <Style TargetType="ListViewItem">
+                                        <Setter Property="Margin" Value="0,0,0,6" />
+                                        <Setter Property="Padding" Value="0" />
+                                        <Setter Property="MinHeight" Value="0" />
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    </Style>
+                                </ListView.ItemContainerStyle>
                                 <ListView.ItemTemplate>
                                     <DataTemplate>
                                         <Border
-                                            Margin="0,4"
-                                            Padding="14"
-                                            CornerRadius="14"
-                                            Background="Transparent"
+                                            Padding="12,10"
+                                            CornerRadius="10"
+                                            Background="{StaticResource MirrlyElevatedBgBrush}"
                                             BorderBrush="{Binding CardBorderBrush}"
                                             BorderThickness="1">
-                                        <Grid ColumnSpacing="16">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
+                                            <Grid ColumnSpacing="12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
 
-                                            <Border
-                                                Width="42"
-                                                Height="42"
-                                                CornerRadius="21"
-                                                Background="Transparent"
-                                                BorderBrush="{Binding CardBorderBrush}"
-                                                BorderThickness="1">
-                                                <FontIcon
-                                                    Glyph="{Binding Icon}"
-                                                    Foreground="{Binding IconBrush}"
-                                                    FontSize="20"
-                                                    HorizontalAlignment="Center"
-                                                    VerticalAlignment="Center" />
-                                            </Border>
+                                                <Border
+                                                    Width="34"
+                                                    Height="34"
+                                                    CornerRadius="8"
+                                                    Background="{Binding CardBrush}"
+                                                    BorderBrush="{Binding CardBorderBrush}"
+                                                    BorderThickness="1">
+                                                    <FontIcon
+                                                        Glyph="{Binding Icon}"
+                                                        Foreground="{Binding IconBrush}"
+                                                        FontSize="16"
+                                                        HorizontalAlignment="Center"
+                                                        VerticalAlignment="Center" />
+                                                </Border>
 
-                                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
-                                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                                    <TextBlock Text="{Binding Title}" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                                                    <Border
-                                                        Padding="8,2"
-                                                        CornerRadius="10"
-                                                        Background="Transparent"
-                                                        BorderBrush="{Binding CardBorderBrush}"
-                                                        BorderThickness="1">
-                                                        <TextBlock
-                                                            Text="{Binding StatusText}"
-                                                            Style="{StaticResource MirrlyTextSmallStyle}"
-                                                            FontWeight="SemiBold"
-                                                            Foreground="{Binding StatusBrush}" />
-                                                    </Border>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                                        <TextBlock Text="{Binding Title}" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
+                                                        <Border
+                                                            Padding="7,1"
+                                                            CornerRadius="6"
+                                                            Background="{Binding StatusBackgroundBrush}"
+                                                            BorderBrush="{Binding CardBorderBrush}"
+                                                            BorderThickness="1">
+                                                            <TextBlock
+                                                                Text="{Binding StatusText}"
+                                                                FontSize="11"
+                                                                FontWeight="SemiBold"
+                                                                Foreground="{Binding StatusBrush}" />
+                                                        </Border>
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding Subtitle}" Style="{StaticResource MirrlyTextSmallStyle}" TextTrimming="CharacterEllipsis" />
                                                 </StackPanel>
-                                                <TextBlock Text="{Binding Subtitle}" Style="{StaticResource MirrlyTextSmallStyle}" />
-                                            </StackPanel>
 
-                                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
-                                                <Button Content="{Binding ActionText}"
+                                                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                    <Button
+                                                        Content="{Binding ActionText}"
                                                         Visibility="{Binding ShowActionButton, Converter={StaticResource BoolToVisibilityConverter}}"
                                                         Click="DiscoveryActionButton_Click"
                                                         Tag="{Binding}"
-                                                        Padding="12,4"
+                                                        Padding="11,5"
                                                         FontSize="12" />
 
-                                                <Button Visibility="{Binding CanDisconnect, Converter={StaticResource BoolToVisibilityConverter}, FallbackValue=Collapsed}"
+                                                    <Button
+                                                        Visibility="{Binding CanDisconnect, Converter={StaticResource BoolToVisibilityConverter}, FallbackValue=Collapsed}"
                                                         Click="DiscoveryDisconnectButton_Click"
                                                         Tag="{Binding}"
-                                                        Padding="8,4"
+                                                        Padding="8,5"
                                                         ToolTipService.ToolTip="Отключить">
-                                                    <FontIcon Glyph="&#xE74D;" FontSize="12" />
-                                                </Button>
-                                            </StackPanel>
-                                        </Grid>
+                                                        <FontIcon Glyph="&#xE74D;" FontSize="12" Foreground="{StaticResource SystemFillColorCriticalBrush}" />
+                                                    </Button>
+                                                </StackPanel>
+                                            </Grid>
                                         </Border>
                                     </DataTemplate>
                                 </ListView.ItemTemplate>
@@ -196,43 +242,45 @@
                     </Border>
                 </StackPanel>
 
-                    <!-- Right: Manual Actions -->
-                    <StackPanel Grid.Column="1" Spacing="20">
-
-                    <!-- Manual Pairing -->
-                    <Border Padding="16" Background="Transparent" CornerRadius="{StaticResource CardCornerRadius}">
-                        <StackPanel Spacing="16">
-                            <TextBlock Text="Подключение по коду" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
-                            <Grid ColumnSpacing="8">
+                <!-- Right Column: Manual Pair & Port Reconnect -->
+                <StackPanel Grid.Column="1" Spacing="14">
+                    <Border Style="{StaticResource MirrlyCompactCardStyle}">
+                        <StackPanel Spacing="10">
+                            <TextBlock Text="ПОДКЛЮЧЕНИЕ ПО КОДУ" Style="{StaticResource MirrlySectionLabelStyle}" />
+                            <Grid ColumnSpacing="6">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBox x:Name="PairingIpTextBox" PlaceholderText="IP:порт из телефона" Header="Адрес" Style="{StaticResource PremiumTextBoxStyle}" HorizontalAlignment="Stretch" />
-                                <Button Grid.Column="1" VerticalAlignment="Bottom" Height="38" Padding="12,0"
-                                        Click="AutoDetectPairing_Click" ToolTipService.ToolTip="Найти адрес автоматически">
-                                    <FontIcon Glyph="&#xE946;" FontSize="14" />
+                                <TextBox x:Name="PairingIpTextBox" PlaceholderText="IP:порт" Header="Адрес" Style="{StaticResource PremiumTextBoxStyle}" />
+                                <Button
+                                    Grid.Column="1"
+                                    VerticalAlignment="Bottom"
+                                    Height="34"
+                                    Padding="10,0"
+                                    Click="AutoDetectPairing_Click"
+                                    ToolTipService.ToolTip="Найти адрес автоматически">
+                                    <FontIcon Glyph="&#xE946;" FontSize="13" />
                                 </Button>
                             </Grid>
                             <TextBox x:Name="PairingCodeTextBox" PlaceholderText="123456" Header="Код с телефона" Style="{StaticResource PremiumTextBoxStyle}" />
                             <Button HorizontalAlignment="Stretch" Click="PairButton_Click" Style="{StaticResource PremiumAccentButtonStyle}">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <FontIcon Glyph="&#xE701;" FontSize="14" />
-                                    <TextBlock Text="Связать телефон" Style="{StaticResource MirrlyTextMediumStyle}" />
+                                <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center">
+                                    <FontIcon Glyph="&#xE701;" FontSize="13" />
+                                    <TextBlock Text="Связать телефон" FontSize="13" FontWeight="SemiBold" />
                                 </StackPanel>
                             </Button>
                         </StackPanel>
                     </Border>
 
-                    <Border Style="{StaticResource GlassCardStyle}" Padding="16" Background="Transparent">
-                        <StackPanel Spacing="16">
-                            <TextBlock Text="Сменился только порт" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
+                    <Border Style="{StaticResource MirrlyCompactCardStyle}">
+                        <StackPanel Spacing="10">
+                            <TextBlock Text="СМЕНА ПОРТА" Style="{StaticResource MirrlySectionLabelStyle}" />
                             <TextBlock
                                 x:Name="ManualPortHintTextBlock"
-                                Text="Работает только если телефон уже был связан с этим ПК. Если связи еще нет, сначала используйте QR или код выше."
-                                Style="{StaticResource MirrlyTextSmallStyle}"
-                                TextWrapping="Wrap" />
-                            <Grid ColumnSpacing="8">
+                                Text="Для уже связанного устройства: введите новый порт из настроек телефона."
+                                Style="{StaticResource MirrlyTextSmallStyle}" />
+                            <Grid ColumnSpacing="6">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
@@ -240,17 +288,17 @@
                                 <TextBox
                                     x:Name="ManualHostTextBox"
                                     Header="IP телефона"
-                                    PlaceholderText="192.168.31.170"
+                                    PlaceholderText="192.168.1.50"
                                     Style="{StaticResource PremiumTextBoxStyle}" />
                                 <Button
                                     x:Name="AutoDetectHostButton"
                                     Grid.Column="1"
                                     VerticalAlignment="Bottom"
-                                    Height="38"
-                                    Padding="12,0"
+                                    Height="34"
+                                    Padding="10,0"
                                     Click="AutoDetectHostButton_Click"
-                                    ToolTipService.ToolTip="Найти IP автоматически">
-                                    <FontIcon Glyph="&#xE721;" FontSize="14" />
+                                    ToolTipService.ToolTip="Определить IP автоматически">
+                                    <FontIcon Glyph="&#xE721;" FontSize="13" />
                                 </Button>
                             </Grid>
                             <TextBox
@@ -263,22 +311,13 @@
                                 HorizontalAlignment="Stretch"
                                 Click="ConnectByPortButton_Click"
                                 Style="{StaticResource PremiumAccentButtonStyle}">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <FontIcon Glyph="&#xE701;" FontSize="14" />
-                                    <TextBlock Text="Подключить по порту" Style="{StaticResource MirrlyTextMediumStyle}" />
+                                <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center">
+                                    <FontIcon Glyph="&#xE701;" FontSize="13" />
+                                    <TextBlock Text="Подключить по порту" FontSize="13" FontWeight="SemiBold" />
                                 </StackPanel>
                             </Button>
                         </StackPanel>
                     </Border>
-
-
-                    <!-- Global Actions -->
-                    <Button HorizontalAlignment="Stretch" Padding="12" Click="DisconnectAllButton_Click" BorderThickness="1" BorderBrush="{ThemeResource SystemControlBackgroundBaseLowBrush}" Background="Transparent">
-                        <StackPanel Orientation="Horizontal" Spacing="12" Opacity="0.7">
-                            <FontIcon Glyph="&#xE711;" />
-                            <TextBlock Text="Отключить все" Style="{StaticResource MirrlyTextMediumStyle}" />
-                        </StackPanel>
-                    </Button>
                 </StackPanel>
             </Grid>
         </StackPanel>

@@ -302,7 +302,7 @@ sc_vecdeque_growsize_(size_t value)
  * This function may not fail. It returns a valid non-NULL pointer to the
  * uninitialized item just pushed.
  */
-#define sc_vecdeque_push_hole_noresize(pv) \
+#define sc_vecdeque_push_uninitialized_noresize(pv) \
 ({ \
     assert(!sc_vecdeque_is_full(pv)); \
     ++(pv)->size; \
@@ -317,9 +317,23 @@ sc_vecdeque_growsize_(size_t value)
  * This function returns either a valid non-NULL pointer to the uninitialized
  * item just pushed, or NULL on reallocation failure.
  */
-#define sc_vecdeque_push_hole(pv) \
+#define sc_vecdeque_push_uninitialized(pv) \
     (sc_vecdeque_grow_if_needed_(pv) ? \
-            sc_vecdeque_push_hole_noresize(pv) : NULL)
+            sc_vecdeque_push_uninitialized_noresize(pv) : NULL)
+
+/**
+ * Remove the last pushed item
+ *
+ * This allows to cancel a sc_vecdeque_push_uninitialized() if the item could
+ * not be initialized.
+ *
+ * It is an error to call this function if the VecDeque is empty.
+ */
+#define sc_vecdeque_remove_last(pv) \
+({ \
+    assert(!sc_vecdeque_is_empty(pv)); \
+    --(pv)->size; \
+})
 
 /**
  * Push an item

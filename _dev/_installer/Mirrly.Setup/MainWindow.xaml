@@ -9,6 +9,7 @@
         AllowsTransparency="True"
         Background="Transparent"
         ResizeMode="NoResize"
+        KeyDown="Window_KeyDown"
         FontFamily="Segoe UI">
 
     <Border Background="#0A0D12"
@@ -50,7 +51,7 @@
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="Mirrly" FontSize="17" FontWeight="SemiBold" Foreground="#EEF2F8" />
                                 <Border Background="#15253D" BorderBrush="#2C558A" BorderThickness="1" CornerRadius="9" Padding="8,1" Margin="8,0,0,0" VerticalAlignment="Center">
-                                    <TextBlock Text="v5.1.0" FontSize="10.5" FontWeight="Bold" Foreground="#6DB5FF" />
+                                    <TextBlock Text="v5.2.0" FontSize="10.5" FontWeight="Bold" Foreground="#6DB5FF" />
                                 </Border>
                             </StackPanel>
                             <TextBlock x:Name="BrandSubtitleText" Text="Установщик и проверка среды Windows" FontSize="11.5" Foreground="#9AA6B8" Margin="0,1,0,0" />
@@ -58,14 +59,17 @@
                     </StackPanel>
 
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top">
-                        <Button x:Name="LangSwitchButton" Click="LangSwitchButton_Click" Style="{StaticResource SecondaryButtonStyle}" Height="28" Padding="10,0" Margin="0,0,8,0">
-                            <TextBlock x:Name="LangSwitchText" Text="RU" FontSize="11" FontWeight="SemiBold" />
+                        <Button x:Name="LangSwitchButton" Click="LangSwitchButton_Click" Style="{StaticResource SecondaryButtonStyle}" Height="28" Padding="10,0" Margin="0,0,8,0"
+                                AutomationProperties.Name="Switch interface language">
+                            <TextBlock x:Name="LangSwitchText" Text="RU" FontSize="11" FontWeight="SemiBold" IsHitTestVisible="False" />
                         </Button>
-                        <Button x:Name="MinimizeButton" Click="MinimizeButton_Click" Style="{StaticResource TitleBarButtonStyle}" Margin="0,0,4,0">
-                            <TextBlock Text="&#x2014;" FontSize="12" Margin="0,-2,0,0" />
+                        <Button x:Name="MinimizeButton" Click="MinimizeButton_Click" Style="{StaticResource TitleBarButtonStyle}" Margin="0,0,4,0"
+                                AutomationProperties.Name="Свернуть">
+                            <TextBlock Text="&#x2014;" FontSize="12" Margin="0,-2,0,0" IsHitTestVisible="False" />
                         </Button>
-                        <Button x:Name="CloseButton" Click="CloseButton_Click" Style="{StaticResource TitleBarButtonStyle}">
-                            <TextBlock Text="&#x2715;" FontSize="12" />
+                        <Button x:Name="CloseButton" Click="CloseButton_Click" Style="{StaticResource TitleBarButtonStyle}"
+                                AutomationProperties.Name="Закрыть">
+                            <TextBlock Text="&#x2715;" FontSize="12" IsHitTestVisible="False" />
                         </Button>
                     </StackPanel>
                 </Grid>
@@ -133,11 +137,13 @@
                                              Padding="10,7"
                                              FontSize="12.5"
                                              Margin="0,0,8,0" />
-                                    <Button x:Name="BrowsePathButton" Grid.Column="1" Click="BrowsePathButton_Click" Style="{StaticResource SecondaryButtonStyle}" Height="36">
+                                    <Button x:Name="BrowsePathButton" Grid.Column="1" Click="BrowsePathButton_Click" Style="{StaticResource SecondaryButtonStyle}" Height="36"
+                                            AutomationProperties.Name="Выбрать папку установки">
                                         <TextBlock x:Name="BrowseButtonText" Text="Обзор..." />
                                     </Button>
                                 </Grid>
-                                <TextBlock x:Name="PathValidationText" Visibility="Collapsed" FontSize="11.5" Margin="0,6,0,0" TextWrapping="Wrap" />
+                                <TextBlock x:Name="PathValidationText" Visibility="Collapsed" FontSize="11.5" Margin="0,6,0,0" TextWrapping="Wrap"
+                                           AutomationProperties.LiveSetting="Polite" />
                             </StackPanel>
                         </Border>
 
@@ -173,7 +179,7 @@
                             <TextBlock x:Name="UnsupportedTitle" Text="Операционная система не поддерживается" FontSize="18" FontWeight="SemiBold" Foreground="#F25F6B" Margin="0,0,0,10" />
                             <TextBlock x:Name="UnsupportedDetectedText" FontSize="13" Foreground="#DDE1E8" Margin="0,0,0,10" TextWrapping="Wrap" />
                             <TextBlock x:Name="UnsupportedReasonText"
-                                       Text="Mirrly v5.1.0 требует 64-разрядную Windows 10 версии 1809 (сборка 17763) или выше, либо Windows 11 x64."
+                                       Text="Mirrly v5.2.0 требует 64-разрядную Windows 10 версии 1809 (сборка 17763) или выше, либо Windows 11 x64."
                                        FontSize="12.5" Foreground="#9AA6B8" TextWrapping="Wrap" LineHeight="19" />
                         </StackPanel>
                     </Border>
@@ -182,10 +188,12 @@
                     <Border x:Name="ProgressView" Visibility="Collapsed" Background="#131822" BorderBrush="#202838" BorderThickness="1" CornerRadius="12" Padding="24" VerticalAlignment="Center">
                         <StackPanel>
                             <TextBlock x:Name="ProgressTitleText" Text="Выполняется установка..." FontSize="17" FontWeight="SemiBold" Foreground="#EEF2F8" Margin="0,0,0,6" />
-                            <TextBlock x:Name="ProgressStatusText" Text="Подготовка..." FontSize="13" Foreground="#9AA6B8" Margin="0,0,0,16" />
+                            <TextBlock x:Name="ProgressStatusText" Text="Подготовка..." FontSize="13" Foreground="#9AA6B8" Margin="0,0,0,16"
+                                       AutomationProperties.LiveSetting="Polite" />
 
                             <ProgressBar x:Name="InstallProgressBar" Minimum="0" Maximum="100" Value="0" Height="8"
-                                         Background="#0E1219" Foreground="#4DA3FF" BorderBrush="#202838" BorderThickness="1" />
+                                         Background="#0E1219" Foreground="#4DA3FF" BorderBrush="#202838" BorderThickness="1"
+                                         AutomationProperties.Name="Прогресс установки" />
 
                             <TextBlock x:Name="ProgressPercentText" Text="0%" FontSize="12" Foreground="#4DA3FF" HorizontalAlignment="Right" Margin="0,8,0,0" FontFamily="Consolas" />
                         </StackPanel>
@@ -194,7 +202,8 @@
                     <!-- VIEW 4: Complete / Error -->
                     <Border x:Name="DoneView" Visibility="Collapsed" Background="#131822" BorderBrush="#202838" BorderThickness="1" CornerRadius="12" Padding="24" VerticalAlignment="Center">
                         <StackPanel>
-                            <TextBlock x:Name="DoneTitleText" Text="Установка завершена" FontSize="19" FontWeight="SemiBold" Foreground="#34D399" Margin="0,0,0,8" />
+                            <TextBlock x:Name="DoneTitleText" Text="Установка завершена" FontSize="19" FontWeight="SemiBold" Foreground="#34D399" Margin="0,0,0,8"
+                                       AutomationProperties.LiveSetting="Assertive" />
                             <TextBlock x:Name="DoneBodyText" FontSize="13" Foreground="#DDE4F0" TextWrapping="Wrap" LineHeight="20" Margin="0,0,0,14" />
                             <CheckBox x:Name="LaunchAfterFinishCheck" Style="{StaticResource MirrlyCheckBoxStyle}" IsChecked="True"
                                       Content="Запустить Mirrly сразу после закрытия установщика" />

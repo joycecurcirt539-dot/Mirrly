@@ -23,5 +23,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Mirrly\Mirrly.csproj" />
+    <Compile Include="..\..\_installer\Mirrly.Setup\InstallPathSafety.cs" Link="Setup\InstallPathSafety.cs" />
   </ItemGroup>
 </Project>

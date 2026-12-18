@@ -179,37 +179,13 @@ internal static class SystemChecks
 
     public static (bool IsValid, string? ErrorMessage, string? WarningMessage) ValidateInstallPath(string rawPath, bool ru)
     {
-        if (string.IsNullOrWhiteSpace(rawPath))
+        var safety = InstallPathSafety.ValidateDirectoryTarget(rawPath, ru);
+        if (!safety.IsValid)
         {
-            return (false, ru ? "Укажите каталог установки." : "Please specify an installation folder.", null);
+            return (false, safety.ErrorMessage, null);
         }
 
-        string full;
-        try
-        {
-            full = Path.GetFullPath(rawPath.Trim()).TrimEnd('\\', '/');
-        }
-        catch (Exception ex)
-        {
-            return (false, ru ? $"Некорректный путь: {ex.Message}" : $"Invalid path: {ex.Message}", null);
-        }
-
-        string root = (Path.GetPathRoot(full) ?? "").TrimEnd('\\', '/');
-        if (string.Equals(full, root, StringComparison.OrdinalIgnoreCase))
-        {
-            return (false, ru ? "Нельзя устанавливать в корень диска. Выберите подпапку." : "Cannot install directly to drive root. Choose a subfolder.", null);
-        }
-
-        string winDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows).TrimEnd('\\', '/');
-        string progFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles).TrimEnd('\\', '/');
-        string progFilesX86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86).TrimEnd('\\', '/');
-        if (full.Equals(winDir, StringComparison.OrdinalIgnoreCase) ||
-            full.StartsWith(winDir + "\\", StringComparison.OrdinalIgnoreCase) ||
-            full.Equals(progFiles, StringComparison.OrdinalIgnoreCase) ||
-            full.Equals(progFilesX86, StringComparison.OrdinalIgnoreCase))
-        {
-            return (false, ru ? "Нельзя устанавливать в системную папку напрямую." : "Cannot install directly into a system folder.", null);
-        }
+        string full = InstallPathSafety.NormalizeDirectoryPath(rawPath);
 
         long freeBytes = GetAvailableFreeSpaceBytes(full);
         if (freeBytes >= 0 && freeBytes < MinRequiredFreeBytes)
@@ -256,7 +232,7 @@ internal static class SystemChecks
             {
                 Timeout = TimeSpan.FromMinutes(3)
             };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("Mirrly-Setup/5.1.0");
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("Mirrly-Setup/5.2.0");
 
             using (var resp = await http.GetAsync(OfficialVcRedistX64Url, HttpCompletionOption.ResponseHeadersRead, ct))
             {

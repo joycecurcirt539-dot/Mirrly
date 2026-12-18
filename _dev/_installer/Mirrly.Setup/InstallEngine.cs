@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
@@ -14,7 +15,7 @@ internal static class InstallEngine
 {
     public const string AppDisplayName = "Mirrly";
     public const string AppPublisher = "MirrlyDev";
-    public const string AppVersion = "5.1.0";
+    public const string AppVersion = "5.2.0";
     public const string AppExeName = "Mirrly.exe";
     public const string UninstallExeName = "Uninstall.exe";
     public const string UninstallRegSubKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Mirrly";
@@ -33,15 +34,22 @@ internal static class InstallEngine
         {
             using var key = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64)
                 .OpenSubKey(UninstallRegSubKey);
-            if (key?.GetValue("InstallLocation") is string loc && !string.IsNullOrWhiteSpace(loc) && Directory.Exists(loc))
+            if (key?.GetValue("InstallLocation") is string loc && !string.IsNullOrWhiteSpace(loc))
             {
-                return loc.TrimEnd('\\', '/');
+                string trimmed = loc.TrimEnd('\\', '/');
+                if (Directory.Exists(trimmed) && InstallPathSafety.ValidateDirectoryTarget(trimmed, ru: false).IsValid)
+                {
+                    return trimmed;
+                }
             }
         }
         catch { }
 
         string exeDir = AppContext.BaseDirectory.TrimEnd('\\', '/');
-        if (File.Exists(Path.Combine(exeDir, AppExeName)))
+        if (InstallPathSafety.ValidateDirectoryTarget(exeDir, ru: false).IsValid &&
+            File.Exists(Path.Combine(exeDir, AppExeName)) &&
+            (File.Exists(Path.Combine(exeDir, InstallPathSafety.InstallManifestFileName)) ||
+             File.Exists(Path.Combine(exeDir, UninstallExeName))))
         {
             return exeDir;
         }
@@ -70,7 +78,13 @@ internal static class InstallEngine
         IProgress<(string Status, double Progress)> progress,
         CancellationToken ct)
     {
-        string targetDir = Path.GetFullPath(installDir.Trim()).TrimEnd('\\', '/');
+        var pathCheck = SystemChecks.ValidateInstallPath(installDir, ru);
+        if (!pathCheck.IsValid)
+        {
+            return (false, pathCheck.ErrorMessage ?? (ru ? "Недопустимый путь установки." : "Invalid installation path."));
+        }
+
+        string targetDir = InstallPathSafety.NormalizeDirectoryPath(installDir);
 
         try
         {
@@ -90,7 +104,7 @@ internal static class InstallEngine
             Directory.CreateDirectory(targetDir);
 
             progress.Report((ru ? "Распаковка файлов приложения..." : "Extracting application files...", 44));
-            await Task.Run(() => ExtractPayload(targetDir, ru, progress, ct), ct);
+            var installedFiles = await Task.Run(() => ExtractPayload(targetDir, ru, progress, ct), ct);
 
             progress.Report((ru ? "Установка модуля удаления..." : "Installing uninstaller...", 86));
             string currentSetupExe = Process.GetCurrentProcess().MainModule?.FileName ?? "";
@@ -100,6 +114,9 @@ internal static class InstallEngine
             {
                 File.Copy(currentSetupExe, uninstallExe, overwrite: true);
             }
+            installedFiles.Add(UninstallExeName);
+            installedFiles.Add(InstallPathSafety.InstallManifestFileName);
+            InstallPathSafety.WriteInstallManifest(targetDir, installedFiles);
 
             string mainExe = Path.Combine(targetDir, AppExeName);
             if (!File.Exists(mainExe))
@@ -135,7 +152,21 @@ internal static class InstallEngine
     {
         try
         {
-            string targetDir = Path.GetFullPath(installDir.Trim()).TrimEnd('\\', '/');
+            var pathCheck = InstallPathSafety.ValidateDirectoryTarget(installDir, ru);
+            if (!pathCheck.IsValid)
+            {
+                return (false, pathCheck.ErrorMessage ?? (ru
+                    ? "Отказ от удаления: выбран защищённый или некорректный каталог."
+                    : "Uninstall refused: target directory is protected or invalid."));
+            }
+
+            string targetDir = InstallPathSafety.NormalizeDirectoryPath(installDir);
+            if (!HasAppInstallMarker(targetDir))
+            {
+                return (false, ru
+                    ? $"В каталоге '{targetDir}' не найдены файлы Mirrly."
+                    : $"No Mirrly installation markers found in '{targetDir}'.");
+            }
 
             progress.Report((ru ? "Остановка процессов Mirrly..." : "Stopping Mirrly processes...", 25));
             await Task.Run(() => StopRunningMirrlyProcesses(targetDir));
@@ -196,7 +227,7 @@ internal static class InstallEngine
         }
     }
 
-    private static void ExtractPayload(
+    private static List<string> ExtractPayload(
         string targetDir,
         bool ru,
         IProgress<(string Status, double Progress)> progress,
@@ -215,6 +246,7 @@ internal static class InstallEngine
         using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
         int total = Math.Max(1, archive.Entries.Count);
         int done = 0;
+        var extractedRelativePaths = new List<string>(archive.Entries.Count);
 
         foreach (var entry in archive.Entries)
         {
@@ -238,6 +270,7 @@ internal static class InstallEngine
             }
 
             entry.ExtractToFile(destPath, overwrite: true);
+            extractedRelativePaths.Add(destPath.Substring(normalizedRoot.Length));
 
             if (done % 16 == 0 || done == total)
             {
@@ -245,6 +278,8 @@ internal static class InstallEngine
                 progress.Report((ru ? $"Распаковка ({done}/{total})..." : $"Extracting ({done}/{total})...", pct));
             }
         }
+
+        return extractedRelativePaths;
     }
 
     private static void StopRunningMirrlyProcesses(string targetDir)
@@ -421,32 +456,38 @@ internal static class InstallEngine
         catch { }
     }
 
+    public static bool HasAppInstallMarker(string installDir)
+    {
+        if (!Directory.Exists(installDir))
+        {
+            return false;
+        }
+
+        return File.Exists(Path.Combine(installDir, AppExeName)) ||
+               File.Exists(Path.Combine(installDir, InstallPathSafety.InstallManifestFileName)) ||
+               File.Exists(Path.Combine(installDir, UninstallExeName));
+    }
+
     private static void RemoveInstallDirectoryFiles(string installDir)
     {
-        var check = SystemChecks.ValidateInstallPath(installDir, ru: false);
-        if (!check.IsValid || !Directory.Exists(installDir))
+        var check = InstallPathSafety.ValidateDirectoryTarget(installDir, ru: false);
+        if (!check.IsValid || !Directory.Exists(installDir) || InstallPathSafety.IsReparsePoint(installDir))
         {
             return;
         }
 
+        string normalizedRoot = installDir.EndsWith("\\", StringComparison.Ordinal) ? installDir : installDir + "\\";
         string currentExe = Process.GetCurrentProcess().MainModule?.FileName ?? "";
         bool runningFromTarget = !string.IsNullOrEmpty(currentExe) &&
-                                 currentExe.StartsWith(installDir + "\\", StringComparison.OrdinalIgnoreCase);
+                                 currentExe.StartsWith(normalizedRoot, StringComparison.OrdinalIgnoreCase);
 
-        foreach (string dir in Directory.GetDirectories(installDir))
-        {
-            TryDeleteDirectory(dir);
-        }
+        using var payloadStream = Assembly.GetExecutingAssembly().GetManifestResourceStream(PayloadResourceName);
+        var ownedFiles = InstallPathSafety.CollectOwnedRelativeFiles(
+            installDir,
+            new[] { AppExeName, UninstallExeName },
+            payloadStream);
 
-        foreach (string file in Directory.GetFiles(installDir))
-        {
-            if (string.Equals(file, currentExe, StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            try { File.Delete(file); } catch { }
-        }
+        InstallPathSafety.RemoveOwnedFilesAndPruneEmptySubdirs(installDir, ownedFiles, currentExe);
 
         if (runningFromTarget)
         {
@@ -456,7 +497,7 @@ internal static class InstallEngine
                 Process.Start(new ProcessStartInfo
                 {
                     FileName = cmdExe,
-                    Arguments = $"/C ping -n 2 127.0.0.1 > nul & rmdir /s /q \"{installDir}\"",
+                    Arguments = $"/C ping -n 2 127.0.0.1 > nul & del /f /q \"{currentExe}\" & rmdir \"{installDir}\"",
                     UseShellExecute = false,
                     CreateNoWindow = true,
                     WindowStyle = ProcessWindowStyle.Hidden
@@ -466,7 +507,14 @@ internal static class InstallEngine
         }
         else
         {
-            TryDeleteDirectory(installDir);
+            try
+            {
+                if (Directory.Exists(installDir))
+                {
+                    Directory.Delete(installDir, recursive: false);
+                }
+            }
+            catch { }
         }
     }
 

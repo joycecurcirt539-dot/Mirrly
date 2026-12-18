@@ -6,9 +6,9 @@
     <AssemblyName>Mirrly-Setup</AssemblyName>
     <Product>Mirrly Setup</Product>
     <Title>Mirrly Setup</Title>
-    <Version>5.2.0</Version>
-    <AssemblyVersion>5.2.0.0</AssemblyVersion>
-    <FileVersion>5.2.0.0</FileVersion>
+    <Version>5.2.1</Version>
+    <AssemblyVersion>5.2.1.0</AssemblyVersion>
+    <FileVersion>5.2.1.0</FileVersion>
     <RootNamespace>Mirrly.Setup</RootNamespace>
     <PlatformTarget>x64</PlatformTarget>
     <LangVersion>latest</LangVersion>

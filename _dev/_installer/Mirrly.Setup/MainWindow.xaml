@@ -51,7 +51,7 @@
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="Mirrly" FontSize="17" FontWeight="SemiBold" Foreground="#EEF2F8" />
                                 <Border Background="#15253D" BorderBrush="#2C558A" BorderThickness="1" CornerRadius="9" Padding="8,1" Margin="8,0,0,0" VerticalAlignment="Center">
-                                    <TextBlock Text="v5.2.0" FontSize="10.5" FontWeight="Bold" Foreground="#6DB5FF" />
+                                    <TextBlock Text="v5.2.1" FontSize="10.5" FontWeight="Bold" Foreground="#6DB5FF" />
                                 </Border>
                             </StackPanel>
                             <TextBlock x:Name="BrandSubtitleText" Text="Установщик и проверка среды Windows" FontSize="11.5" Foreground="#9AA6B8" Margin="0,1,0,0" />
@@ -179,7 +179,7 @@
                             <TextBlock x:Name="UnsupportedTitle" Text="Операционная система не поддерживается" FontSize="18" FontWeight="SemiBold" Foreground="#F25F6B" Margin="0,0,0,10" />
                             <TextBlock x:Name="UnsupportedDetectedText" FontSize="13" Foreground="#DDE1E8" Margin="0,0,0,10" TextWrapping="Wrap" />
                             <TextBlock x:Name="UnsupportedReasonText"
-                                       Text="Mirrly v5.2.0 требует 64-разрядную Windows 10 версии 1809 (сборка 17763) или выше, либо Windows 11 x64."
+                                       Text="Mirrly v5.2.1 требует 64-разрядную Windows 10 версии 1809 (сборка 17763) или выше, либо Windows 11 x64."
                                        FontSize="12.5" Foreground="#9AA6B8" TextWrapping="Wrap" LineHeight="19" />
                         </StackPanel>
                     </Border>

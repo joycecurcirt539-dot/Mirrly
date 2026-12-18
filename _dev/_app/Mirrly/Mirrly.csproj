@@ -7,6 +7,9 @@
     <AssemblyName>Mirrly</AssemblyName>
     <Product>Mirrly</Product>
     <Title>Mirrly</Title>
+    <Version>5.2.1</Version>
+    <AssemblyVersion>5.2.1.0</AssemblyVersion>
+    <FileVersion>5.2.1.0</FileVersion>
     <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
     <RootNamespace>Mirrly</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>

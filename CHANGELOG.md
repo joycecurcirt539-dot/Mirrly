@@ -1,5 +1,27 @@
 # Changelog
 
+## Mirrly v5.2.1 (2026-12-18)
+
+Встроенный центр обновлений, замена иконки сворачивания в трей и усиленное ограничение минимального размера окна WinUI 3.
+
+### Встроенный центр обновлений
+
+- Добавлены `AppUpdateService` и `MirrlyUpdateConfig` с проверкой релизов GitHub (`joycecurcirt539-dot/Mirrly`), сравнением semver/prerelease, строгой валидацией `https://github.com` и 7-дневным пропуском версии (`updates.auto_check`, `updates.skipped_version`, `updates.skipped_version_utc` в `mirrly-settings.ini`).
+- В нижнюю часть бокового меню `MainWindow` добавлен индикатор версии с открытием модального оверлея `UpdateNotificationOverlay` (рендер Markdown и блоков кода ` ``` `, бейджи статуса, закрытие по `Escape` или клику по фону, учёт системных настроек анимации).
+- В `Настройки -> Обновления` добавлены карточка статуса, кнопки «Что нового» / «Проверить» и переключатель автопроверки при запуске; в `TrayPopupWindow` добавлены баннер и пункт контекстного меню при доступном обновлении.
+
+### Окно и иконка трея
+
+- Иконка кнопки «Свернуть в трей» в правом верхнем углу `MainWindow` и виджете трея `TrayPopupWindow` заменена с `&#xE896;` (Download) на `&#xE90E;` (`DockBottom`).
+- Усилено DPI-зависимое ограничение минимального размера главного окна (`1080×640` DIP) и окна отдельного предпросмотра (`280×320` DIP) через `OverlappedPresenter`, `WM_GETMINMAXINFO`, `WM_DPICHANGED` и `AppWindow.Changed`.
+
+### Тестирование и сборка
+
+- Добавлены модульные тесты `AppUpdateServiceTests` и проверка `MirrlyWindowChromeHelper.ClampToMinimumSize` в `UiServicesAndOptionsTests` (130 тестов в `Release x64`).
+- Обновлены версии `Mirrly` и `Mirrly.Setup` (`5.2.1`), бейджи `README.md` и витрина `docs/index.html`.
+
+---
+
 ## Mirrly v5.2.0 (2026-12-18)
 
 Обновление безопасности установщика и деинсталлятора Windows (`Mirrly.Setup`).

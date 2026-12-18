@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml.Controls;
 using Mirrly.Models;
 using Mirrly.Services;
+using Windows.Graphics;
 using Xunit;
 
 namespace Mirrly.Tests;
@@ -93,5 +94,28 @@ public sealed class UiServicesAndOptionsTests
         var scaled = MirrlyWindowChromeHelper.ComputeScaledSize(1080, 640, dpi);
         Assert.Equal(expectedWidth, scaled.Width);
         Assert.Equal(expectedHeight, scaled.Height);
+    }
+
+    [Theory]
+    [InlineData(96u, 800, 500, 1080, 640)]
+    [InlineData(96u, 1080, 640, 1080, 640)]
+    [InlineData(96u, 1400, 900, 1400, 900)]
+    [InlineData(120u, 1200, 700, 1350, 800)]
+    [InlineData(144u, 1620, 900, 1620, 960)]
+    [InlineData(192u, 2500, 1400, 2500, 1400)]
+    public void WindowChromeHelper_ClampToMinimumSize_EnforcesDpiScaledBounds(
+        uint dpi,
+        int currentWidth,
+        int currentHeight,
+        int expectedWidth,
+        int expectedHeight)
+    {
+        var clamped = MirrlyWindowChromeHelper.ClampToMinimumSize(
+            new SizeInt32(currentWidth, currentHeight),
+            1080,
+            640,
+            dpi);
+        Assert.Equal(expectedWidth, clamped.Width);
+        Assert.Equal(expectedHeight, clamped.Height);
     }
 }

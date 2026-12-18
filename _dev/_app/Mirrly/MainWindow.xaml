@@ -8,7 +8,7 @@
     Title="Mirrly"
     mc:Ignorable="d">
 
-    <Grid Background="{StaticResource MirrlyWindowBgBrush}" RequestedTheme="Dark">
+    <Grid Background="{StaticResource MirrlyWindowBgBrush}" RequestedTheme="Dark" PreviewKeyDown="RootGrid_PreviewKeyDown">
         <Grid.RowDefinitions>
             <RowDefinition Height="42" />
             <RowDefinition Height="*" />
@@ -159,7 +159,7 @@
                     AutomationProperties.Name="Свернуть в трей"
                     ToolTipService.ToolTip="Свернуть в трей">
                     <FontIcon
-                        Glyph="&#xE896;"
+                        Glyph="&#xE90E;"
                         FontSize="12"
                         Foreground="{StaticResource MirrlyTextSecondaryBrush}" />
                 </Button>
@@ -177,6 +177,7 @@
             OpenPaneLength="204"
             PaneDisplayMode="LeftCompact"
             Background="{StaticResource MirrlyWindowBgBrush}"
+            ItemInvoked="RootNavigationView_ItemInvoked"
             SelectionChanged="RootNavigationView_SelectionChanged">
             <NavigationView.Resources>
                 <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="#0E1219" />
@@ -238,6 +239,49 @@
 
             <NavigationView.FooterMenuItems>
                 <NavigationViewItem
+                    x:Name="UpdateStatusItem"
+                    Content="Версия v5.2.1"
+                    Tag="update_status"
+                    SelectsOnInvoked="False"
+                    AutomationProperties.Name="Статус обновлений">
+                    <NavigationViewItem.Icon>
+                        <FontIcon
+                            x:Name="UpdateStatusIcon"
+                            Glyph="&#xE930;"
+                            FontSize="15"
+                            Foreground="{StaticResource MirrlyTextSecondaryBrush}" />
+                    </NavigationViewItem.Icon>
+                    <ToolTipService.ToolTip>
+                        <ToolTip x:Name="UpdateStatusToolTip" Placement="Right">
+                            <StackPanel Spacing="4" Padding="4">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon
+                                        x:Name="UpdateTooltipIcon"
+                                        Glyph="&#xE930;"
+                                        FontSize="13"
+                                        Foreground="{StaticResource SystemFillColorSuccessBrush}"
+                                        VerticalAlignment="Center" />
+                                    <TextBlock
+                                        x:Name="UpdateTooltipTitle"
+                                        Text="Приложение актуально"
+                                        FontWeight="SemiBold"
+                                        FontSize="12.5"
+                                        Foreground="{StaticResource MirrlyTextPrimaryBrush}"
+                                        VerticalAlignment="Center" />
+                                </StackPanel>
+                                <TextBlock
+                                    x:Name="UpdateTooltipDesc"
+                                    Text="Установлена версия Mirrly v5.2.1."
+                                    FontSize="11"
+                                    Foreground="{StaticResource MirrlyTextSecondaryBrush}"
+                                    TextWrapping="Wrap"
+                                    MaxWidth="220" />
+                            </StackPanel>
+                        </ToolTip>
+                    </ToolTipService.ToolTip>
+                </NavigationViewItem>
+
+                <NavigationViewItem
                     Content="Поддержка"
                     Tag="support">
                     <NavigationViewItem.Icon>
@@ -248,5 +292,191 @@
 
             <Frame x:Name="RootFrame" Navigated="RootFrame_Navigated" />
         </NavigationView>
+
+        <!-- Clean Compact Release / Update Overlay -->
+        <Grid
+            x:Name="UpdateNotificationOverlay"
+            Grid.Row="0"
+            Grid.RowSpan="2"
+            Visibility="Collapsed"
+            Opacity="0"
+            Background="#B806090F"
+            Canvas.ZIndex="1000"
+            PointerPressed="UpdateNotificationOverlay_PointerPressed"
+            KeyDown="UpdateNotificationOverlay_KeyDown">
+            <Grid.Resources>
+                <Storyboard x:Name="ShowUpdateOverlayStoryboard">
+                    <DoubleAnimation Storyboard.TargetName="UpdateNotificationOverlay" Storyboard.TargetProperty="Opacity" To="1.0" Duration="0:0:0.18">
+                        <DoubleAnimation.EasingFunction>
+                            <CubicEase EasingMode="EaseOut" />
+                        </DoubleAnimation.EasingFunction>
+                    </DoubleAnimation>
+                    <DoubleAnimation Storyboard.TargetName="UpdateCardScale" Storyboard.TargetProperty="ScaleX" To="1.0" Duration="0:0:0.20">
+                        <DoubleAnimation.EasingFunction>
+                            <CubicEase EasingMode="EaseOut" />
+                        </DoubleAnimation.EasingFunction>
+                    </DoubleAnimation>
+                    <DoubleAnimation Storyboard.TargetName="UpdateCardScale" Storyboard.TargetProperty="ScaleY" To="1.0" Duration="0:0:0.20">
+                        <DoubleAnimation.EasingFunction>
+                            <CubicEase EasingMode="EaseOut" />
+                        </DoubleAnimation.EasingFunction>
+                    </DoubleAnimation>
+                    <DoubleAnimation Storyboard.TargetName="UpdateCardTranslate" Storyboard.TargetProperty="Y" To="0" Duration="0:0:0.20">
+                        <DoubleAnimation.EasingFunction>
+                            <CubicEase EasingMode="EaseOut" />
+                        </DoubleAnimation.EasingFunction>
+                    </DoubleAnimation>
+                </Storyboard>
+                <Storyboard x:Name="HideUpdateOverlayStoryboard">
+                    <DoubleAnimation Storyboard.TargetName="UpdateNotificationOverlay" Storyboard.TargetProperty="Opacity" To="0.0" Duration="0:0:0.15">
+                        <DoubleAnimation.EasingFunction>
+                            <CubicEase EasingMode="EaseOut" />
+                        </DoubleAnimation.EasingFunction>
+                    </DoubleAnimation>
+                    <DoubleAnimation Storyboard.TargetName="UpdateCardScale" Storyboard.TargetProperty="ScaleX" To="0.96" Duration="0:0:0.15">
+                        <DoubleAnimation.EasingFunction>
+                            <CubicEase EasingMode="EaseOut" />
+                        </DoubleAnimation.EasingFunction>
+                    </DoubleAnimation>
+                    <DoubleAnimation Storyboard.TargetName="UpdateCardScale" Storyboard.TargetProperty="ScaleY" To="0.96" Duration="0:0:0.15">
+                        <DoubleAnimation.EasingFunction>
+                            <CubicEase EasingMode="EaseOut" />
+                        </DoubleAnimation.EasingFunction>
+                    </DoubleAnimation>
+                    <DoubleAnimation Storyboard.TargetName="UpdateCardTranslate" Storyboard.TargetProperty="Y" To="12" Duration="0:0:0.15">
+                        <DoubleAnimation.EasingFunction>
+                            <CubicEase EasingMode="EaseOut" />
+                        </DoubleAnimation.EasingFunction>
+                    </DoubleAnimation>
+                </Storyboard>
+            </Grid.Resources>
+
+            <Border
+                x:Name="UpdateCard"
+                MaxWidth="640"
+                MaxHeight="560"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Center"
+                Margin="48,24"
+                Background="{StaticResource MirrlyCardBgBrush}"
+                BorderBrush="{StaticResource MirrlyHairlineBrush}"
+                BorderThickness="1"
+                CornerRadius="{StaticResource OverlayCornerRadius}"
+                Padding="22"
+                RenderTransformOrigin="0.5,0.5">
+                <Border.RenderTransform>
+                    <TransformGroup>
+                        <ScaleTransform x:Name="UpdateCardScale" ScaleX="0.96" ScaleY="0.96" />
+                        <TranslateTransform x:Name="UpdateCardTranslate" Y="12" />
+                    </TransformGroup>
+                </Border.RenderTransform>
+
+                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="14">
+                    <!-- Header -->
+                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <StackPanel Grid.Column="0" Spacing="2">
+                            <TextBlock
+                                x:Name="UpdateModalTitleText"
+                                Text="Что нового в v5.2.1"
+                                FontSize="17"
+                                FontWeight="SemiBold"
+                                Foreground="{StaticResource MirrlyTextPrimaryBrush}" />
+                            <TextBlock
+                                x:Name="UpdateTagNameText"
+                                Text="Версия 5.2.1"
+                                FontSize="12"
+                                Foreground="{StaticResource MirrlyTextSecondaryBrush}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <Border
+                                x:Name="UpdateStableBadge"
+                                Background="{StaticResource SystemFillColorSuccessBackgroundBrush}"
+                                BorderBrush="#265A46"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                Padding="8,3"
+                                Visibility="Collapsed">
+                                <TextBlock
+                                    Text="Релиз"
+                                    FontSize="10.5"
+                                    Foreground="{StaticResource SystemFillColorSuccessBrush}"
+                                    FontWeight="SemiBold" />
+                            </Border>
+                            <Border
+                                x:Name="UpdatePrereleaseBadge"
+                                Background="{StaticResource SystemFillColorCautionBackgroundBrush}"
+                                BorderBrush="#6E541E"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                Padding="8,3"
+                                Visibility="Collapsed">
+                                <TextBlock
+                                    Text="Предрелиз"
+                                    FontSize="10.5"
+                                    Foreground="{StaticResource SystemFillColorCautionBrush}"
+                                    FontWeight="SemiBold" />
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Changelog Container -->
+                    <Border
+                        Grid.Row="1"
+                        Background="#0D1118"
+                        BorderBrush="{StaticResource MirrlyHairlineBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="16">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <RichTextBlock
+                                x:Name="UpdateChangelogText"
+                                FontSize="13"
+                                TextWrapping="Wrap"
+                                Foreground="{StaticResource MirrlyTextPrimaryBrush}"
+                                LineHeight="22"
+                                SelectionHighlightColor="Transparent" />
+                        </ScrollViewer>
+                    </Border>
+
+                    <!-- Actions -->
+                    <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                        <Button
+                            x:Name="InstallUpdateButton"
+                            Grid.Column="0"
+                            Click="DownloadUpdate_Click"
+                            Style="{StaticResource PremiumAccentButtonStyle}"
+                            Height="36"
+                            HorizontalAlignment="Stretch"
+                            AutomationProperties.Name="Скачать обновление">
+                            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                                <FontIcon Glyph="&#xE896;" FontSize="13" />
+                                <TextBlock Text="Скачать обновление" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+
+                        <Button
+                            x:Name="SkipVersionButton"
+                            Grid.Column="1"
+                            Click="SkipVersion_Click"
+                            Height="36"
+                            MinWidth="105"
+                            AutomationProperties.Name="Пропустить версию">
+                            <TextBlock Text="Пропустить" FontSize="12.5" />
+                        </Button>
+
+                        <Button
+                            x:Name="CloseUpdateOverlayButton"
+                            Grid.Column="2"
+                            Click="CloseUpdateOverlay_Click"
+                            Height="36"
+                            MinWidth="92"
+                            AutomationProperties.Name="Закрыть окно обновления">
+                            <TextBlock x:Name="CloseUpdateOverlayButtonText" Text="Закрыть" FontSize="12.5" />
+                        </Button>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
     </Grid>
 </Window>

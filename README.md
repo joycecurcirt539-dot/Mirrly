@@ -14,7 +14,7 @@
 [![scrcpy 5.1](https://img.shields.io/badge/Engine-scrcpy_5.1_%2B_SDL3-1E293B?logo=android&logoColor=3DDC84)](https://github.com/Genymobile/scrcpy)
 [![Render](https://img.shields.io/badge/Render-D3D11_%2B_WASAPI-1E293B)](#3-архитектура-и-нативный-движок)
 <br/>
-[![Release](https://img.shields.io/badge/Релиз-v5.2.0-1E293B?logo=github&logoColor=4DA3FF)](https://github.com/joycecurcirt539-dot/Mirrly/releases/latest)
+[![Release](https://img.shields.io/badge/Релиз-v5.2.1-1E293B?logo=github&logoColor=4DA3FF)](https://github.com/joycecurcirt539-dot/Mirrly/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/joycecurcirt539-dot/Mirrly/total?color=1E293B&logo=github&logoColor=0088CC)](https://github.com/joycecurcirt539-dot/Mirrly/releases)
 [![Stars](https://img.shields.io/github/stars/joycecurcirt539-dot/Mirrly?color=1E293B&logo=github&logoColor=F5A623)](https://github.com/joycecurcirt539-dot/Mirrly/stargazers)
 [![Closed Issues](https://img.shields.io/github/issues-closed/joycecurcirt539-dot/Mirrly?color=1E293B&logo=github&logoColor=28A745)](https://github.com/joycecurcirt539-dot/Mirrly/issues?q=is%3Aissue+is%3Aclosed)
@@ -134,7 +134,7 @@ Mirrly распространяется бесплатно и с открыты�
 
 <div align="center">
 
-<img src="docs/assets/release_v5_1_collage.png" alt="Обзор интерфейса Mirrly v5.2.0" width="960" />
+<img src="docs/assets/release_v5_1_collage.png" alt="Обзор интерфейса Mirrly v5.2.1" width="960" />
 
 <br/><br/>
 

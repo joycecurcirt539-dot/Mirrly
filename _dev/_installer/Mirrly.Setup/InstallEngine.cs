@@ -15,7 +15,7 @@ internal static class InstallEngine
 {
     public const string AppDisplayName = "Mirrly";
     public const string AppPublisher = "MirrlyDev";
-    public const string AppVersion = "5.2.0";
+    public const string AppVersion = "5.2.1";
     public const string AppExeName = "Mirrly.exe";
     public const string UninstallExeName = "Uninstall.exe";
     public const string UninstallRegSubKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Mirrly";

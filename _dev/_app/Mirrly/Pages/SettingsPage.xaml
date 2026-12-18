@@ -155,6 +155,19 @@
                             <TextBlock Text="Расширенные" FontSize="12.5" />
                         </StackPanel>
                     </Button>
+                    <Button
+                        x:Name="NavTab_updates"
+                        Tag="updates"
+                        AutomationProperties.Name="Обновления"
+                        AutomationProperties.AutomationId="NavTab_updates"
+                        Click="CategoryTab_Click"
+                        Padding="11,5"
+                        CornerRadius="7">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE895;" FontSize="12" />
+                            <TextBlock Text="Обновления" FontSize="12.5" />
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
             </StackPanel>
         </Border>
@@ -887,6 +900,99 @@
                                 </StackPanel>
                             </Button>
                         </Grid>
+                    </Border>
+                </StackPanel>
+
+                <!-- Section: Updates -->
+                <StackPanel x:Name="Section_updates" Spacing="12" Visibility="Collapsed">
+                    <Border Style="{StaticResource MirrlyCompactCardStyle}">
+                        <StackPanel Spacing="10">
+                            <TextBlock Text="ОБНОВЛЕНИЯ ПРИЛОЖЕНИЯ" Style="{StaticResource MirrlySectionLabelStyle}" />
+
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <FontIcon
+                                    Grid.Column="0"
+                                    Glyph="&#xE7F4;"
+                                    FontSize="16"
+                                    Foreground="{StaticResource MirrlyAccentBrush}"
+                                    VerticalAlignment="Center" />
+
+                                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Text="Mirrly" Style="{StaticResource MirrlyTextMediumStyle}" FontWeight="SemiBold" />
+                                    <TextBlock
+                                        x:Name="AppUpdateStatusText"
+                                        Text="Установлена: v5.2.1"
+                                        Style="{StaticResource MirrlyTextSmallStyle}" />
+                                </StackPanel>
+
+                                <Border
+                                    x:Name="AppVersionBadge"
+                                    Grid.Column="2"
+                                    Background="#141A24"
+                                    BorderBrush="#222B3B"
+                                    BorderThickness="1"
+                                    CornerRadius="5"
+                                    Padding="8,3"
+                                    VerticalAlignment="Center">
+                                    <TextBlock
+                                        x:Name="AppVersionBadgeText"
+                                        Text="НЕ ПРОВЕРЕНО"
+                                        FontSize="10.5"
+                                        FontWeight="SemiBold"
+                                        Foreground="{StaticResource MirrlyTextSecondaryBrush}" />
+                                </Border>
+
+                                <Button
+                                    x:Name="OpenChangelogButton"
+                                    Grid.Column="3"
+                                    Click="OpenChangelogButton_Click"
+                                    Padding="12,6"
+                                    VerticalAlignment="Center"
+                                    AutomationProperties.Name="Что нового"
+                                    AutomationProperties.AutomationId="OpenChangelogButton">
+                                    <TextBlock Text="Что нового" FontSize="12.5" />
+                                </Button>
+
+                                <Button
+                                    x:Name="CheckUpdatesButton"
+                                    Grid.Column="4"
+                                    Click="CheckUpdatesButton_Click"
+                                    Style="{StaticResource PremiumAccentButtonStyle}"
+                                    Padding="14,6"
+                                    VerticalAlignment="Center"
+                                    AutomationProperties.Name="Проверить обновления"
+                                    AutomationProperties.AutomationId="CheckUpdatesButton">
+                                    <TextBlock Text="Проверить" FontSize="12.5" FontWeight="SemiBold" />
+                                </Button>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource MirrlyCompactCardStyle}">
+                        <StackPanel Spacing="9">
+                            <TextBlock Text="АВТОМАТИЧЕСКАЯ ПРОВЕРКА" Style="{StaticResource MirrlySectionLabelStyle}" />
+                            <Grid MinHeight="32">
+                                <TextBlock
+                                    Text="Проверять обновления при запуске"
+                                    Style="{StaticResource MirrlyTextMediumStyle}"
+                                    VerticalAlignment="Center"
+                                    Margin="0,0,12,0" />
+                                <ToggleSwitch
+                                    x:Name="AutoCheckUpdatesToggle"
+                                    Style="{StaticResource MirrlyCompactToggleStyle}"
+                                    HorizontalAlignment="Right"
+                                    AutomationProperties.Name="Проверять обновления при запуске"
+                                    AutomationProperties.AutomationId="AutoCheckUpdatesToggle" />
+                            </Grid>
+                        </StackPanel>
                     </Border>
                 </StackPanel>
             </StackPanel>

@@ -1,11 +1,16 @@
+using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Documents;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Navigation;
 using Mirrly.Models;
 using Mirrly.Pages;
 using Mirrly.Services;
+using System.Diagnostics;
+using Windows.System;
 using Windows.UI;
 
 namespace Mirrly;
@@ -25,6 +30,10 @@ public sealed partial class MainWindow : Window
     private bool _isShuttingDown;
     private bool _phoneDisplayBlanked;
     private TrayPopupState? _cachedTrayState;
+    private string _currentDownloadUrl = string.Empty;
+    private string _latestVersionTag = string.Empty;
+    private string _lastChangelogMarkdown = string.Empty;
+    private string? _availableUpdateVersion;
 
     public static MainWindow Instance { get; private set; } = null!;
 
@@ -53,8 +62,17 @@ public sealed partial class MainWindow : Window
         MirrlyMotion.AttachPressFeedback(TitleBarSessionChip, pressedScale: 0.96f);
         MirrlyMotion.AttachPressFeedback(GlobalPrivacyButton, pressedScale: 0.94f);
         MirrlyMotion.AttachPressFeedback(MinimizeToTrayButton, pressedScale: 0.94f);
+        MirrlyMotion.AttachPressFeedback(InstallUpdateButton, pressedScale: 0.97f);
+        MirrlyMotion.AttachPressFeedback(SkipVersionButton, pressedScale: 0.96f);
+        MirrlyMotion.AttachPressFeedback(CloseUpdateOverlayButton, pressedScale: 0.96f);
+
+        HideUpdateOverlayStoryboard.Completed += (_, _) =>
+        {
+            UpdateNotificationOverlay.Visibility = Visibility.Collapsed;
+        };
 
         App.SensitiveDataVisibilityChanged += App_SensitiveDataVisibilityChanged;
+        AppUpdateService.UpdateStatusChanged += AppUpdateService_UpdateStatusChanged;
         UpdatePrivacyButtonUi();
 
         CustomTitleBarGrid.SizeChanged += (_, _) => UpdateTitleBarRightInset();
@@ -72,6 +90,7 @@ public sealed partial class MainWindow : Window
         NavigateTo(startupTag);
 
         _traySyncTimer.Start();
+        DispatcherQueue.TryEnqueue(async () => await CheckForAppUpdatesOnStartupAsync());
         Closed += MainWindow_Closed;
     }
 
@@ -289,7 +308,8 @@ public sealed partial class MainWindow : Window
             DeviceSubtitle: hasSession ? "Активно" : "USB или Wi‑Fi",
             SessionSubtitle: hasSession ? "LIVE" : "Нет устройства",
             SelectedProfileId: selectedProfileId,
-            VersionTag: "scrcpy 5.1");
+            VersionTag: $"v{AppUpdateService.CurrentAppVersion}",
+            AvailableUpdateVersion: _availableUpdateVersion);
     }
 
     private TrayPopupWindow EnsureTrayPopupWindow()
@@ -324,6 +344,19 @@ public sealed partial class MainWindow : Window
             ToggleMainWindowVisibility(forceShow: true);
             NavigateToTag(tag);
         };
+        popup.OpenUpdateRequested += (_, _) =>
+        {
+            ToggleMainWindowVisibility(forceShow: true);
+            var last = AppUpdateService.LastCheckResult;
+            if (last is not null && last.UpdateAvailable)
+            {
+                ShowUpdateModal(last);
+            }
+            else
+            {
+                ShowCurrentVersionModal();
+            }
+        };
         popup.ExitRequested += (_, _) => ExitApplication();
 
         _trayPopup = popup;
@@ -351,7 +384,8 @@ public sealed partial class MainWindow : Window
                     DeviceSubtitle: session.ProfileLabel,
                     SessionSubtitle: sessionSubtitle,
                     SelectedProfileId: selectedProfileId,
-                    VersionTag: "scrcpy 5.1");
+                    VersionTag: $"v{AppUpdateService.CurrentAppVersion}",
+                    AvailableUpdateVersion: _availableUpdateVersion);
             }
 
             var snapshot = await App.Service.SynchronizeAdbAsync(forceExternalSync: false);
@@ -366,7 +400,8 @@ public sealed partial class MainWindow : Window
                     DeviceSubtitle: "USB или Wi‑Fi",
                     SessionSubtitle: "Ожидание",
                     SelectedProfileId: selectedProfileId,
-                    VersionTag: "scrcpy 5.1");
+                    VersionTag: $"v{AppUpdateService.CurrentAppVersion}",
+                    AvailableUpdateVersion: _availableUpdateVersion);
             }
 
             var primary = readyDevices[0];
@@ -381,7 +416,8 @@ public sealed partial class MainWindow : Window
                 DeviceSubtitle: subtitle,
                 SessionSubtitle: "Готов",
                 SelectedProfileId: selectedProfileId,
-                VersionTag: "scrcpy 5.1");
+                VersionTag: $"v{AppUpdateService.CurrentAppVersion}",
+                AvailableUpdateVersion: _availableUpdateVersion);
         }
         catch
         {
@@ -393,7 +429,8 @@ public sealed partial class MainWindow : Window
                 DeviceSubtitle: "Ошибка ADB",
                 SessionSubtitle: "Ожидание",
                 SelectedProfileId: selectedProfileId,
-                VersionTag: "scrcpy 5.1");
+                VersionTag: $"v{AppUpdateService.CurrentAppVersion}",
+                AvailableUpdateVersion: _availableUpdateVersion);
         }
     }
 
@@ -614,9 +651,27 @@ public sealed partial class MainWindow : Window
         NavigateToTag("dashboard");
     }
 
+    private void RootNavigationView_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
+    {
+        if (args.InvokedItemContainer?.Tag is not string tag)
+        {
+            return;
+        }
+
+        if (string.Equals(tag, "update_status", StringComparison.OrdinalIgnoreCase))
+        {
+            UpdateStatusItem_Tapped();
+        }
+    }
+
     private void RootNavigationView_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
         if (args.SelectedItemContainer?.Tag is not string tag)
+        {
+            return;
+        }
+
+        if (string.Equals(tag, "update_status", StringComparison.OrdinalIgnoreCase))
         {
             return;
         }
@@ -670,6 +725,571 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private void AppUpdateService_UpdateStatusChanged(object? sender, AppUpdateResult result)
+    {
+        if (_isShuttingDown)
+        {
+            return;
+        }
+
+        _ = DispatcherQueue.TryEnqueue(() => UpdateSidebarStatus(result));
+    }
+
+    private async Task CheckForAppUpdatesOnStartupAsync()
+    {
+        if (_isShuttingDown)
+        {
+            return;
+        }
+
+        try
+        {
+            var updateConfig = await ReadUpdateConfigAsync();
+            var result = await AppUpdateService.CheckForUpdatesAsync();
+            if (_isShuttingDown)
+            {
+                return;
+            }
+
+            UpdateSidebarStatus(result);
+
+            if (!updateConfig.AutoCheck || !result.UpdateAvailable)
+            {
+                return;
+            }
+
+            if (updateConfig.IsVersionSkipped(result.LatestVersion, DateTime.UtcNow))
+            {
+                return;
+            }
+
+            ShowUpdateModal(result);
+        }
+        catch (Exception ex)
+        {
+            App.ErrorLog.LogError("App update startup", $"Ошибка проверки обновлений при запуске: {ex.Message}", ex);
+        }
+    }
+
+    private async Task<MirrlyUpdateConfig> ReadUpdateConfigAsync()
+    {
+        var sections = await App.Service.ReadProductIniAsync();
+        var effective = App.Service.GetEffectiveProductSectionSettings(MirrlyProfileCatalog.GlobalId, sections);
+        return MirrlyUpdateConfig.FromSettings(effective);
+    }
+
+    public void UpdateSidebarStatus(AppUpdateResult result)
+    {
+        if (result is null || _isShuttingDown)
+        {
+            return;
+        }
+
+        _availableUpdateVersion = result.UpdateAvailable ? result.LatestVersion : null;
+
+        if (result.UpdateAvailable)
+        {
+            var cautionBrush = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"];
+            UpdateStatusIcon.Glyph = "\uE896";
+            UpdateStatusIcon.Foreground = cautionBrush;
+            UpdateStatusItem.Content = "Доступно обновление";
+
+            UpdateTooltipIcon.Glyph = "\uE896";
+            UpdateTooltipIcon.Foreground = cautionBrush;
+            UpdateTooltipTitle.Text = "Доступна новая версия";
+            UpdateTooltipDesc.Text = $"Версия {result.LatestVersion} ({(result.IsPrerelease ? "Предрелиз" : "Релиз")}) готова к загрузке.";
+        }
+        else
+        {
+            var secondaryBrush = (Brush)Application.Current.Resources["MirrlyTextSecondaryBrush"];
+            var successBrush = (Brush)Application.Current.Resources["SystemFillColorSuccessBrush"];
+            UpdateStatusIcon.Glyph = "\uE930";
+            UpdateStatusIcon.Foreground = secondaryBrush;
+            UpdateStatusItem.Content = $"Версия v{AppUpdateService.CurrentAppVersion}";
+
+            UpdateTooltipIcon.Glyph = "\uE930";
+            UpdateTooltipIcon.Foreground = successBrush;
+            UpdateTooltipTitle.Text = result.CheckSucceeded ? "Приложение актуально" : "Статус обновлений";
+            UpdateTooltipDesc.Text = result.CheckSucceeded
+                ? $"Установлена версия Mirrly v{AppUpdateService.CurrentAppVersion}."
+                : result.StatusText;
+        }
+
+        if (_cachedTrayState is { } cached)
+        {
+            var updatedTrayState = cached with
+            {
+                VersionTag = $"v{AppUpdateService.CurrentAppVersion}",
+                AvailableUpdateVersion = _availableUpdateVersion,
+            };
+            _cachedTrayState = updatedTrayState;
+            if (_trayPopup is { AppWindow.IsVisible: true } popup)
+            {
+                popup.UpdateState(updatedTrayState);
+            }
+        }
+    }
+
+    private void UpdateStatusItem_Tapped()
+    {
+        var result = AppUpdateService.LastCheckResult;
+        if (result is not null && result.UpdateAvailable)
+        {
+            ShowUpdateModal(result);
+            return;
+        }
+
+        ShowCurrentVersionModal();
+    }
+
+    public void ShowUpdateModal(AppUpdateResult update)
+    {
+        ShowVersionModal(
+            versionTag: update.LatestVersion,
+            title: "Доступно обновление",
+            changelog: update.Changelog,
+            isPrerelease: update.IsPrerelease,
+            isNewUpdate: true,
+            downloadUrl: update.DownloadUrl);
+    }
+
+    public void ShowCurrentVersionModal()
+    {
+        var last = AppUpdateService.LastCheckResult;
+        var changelog = last is not null && last.CheckSucceeded && !string.IsNullOrWhiteSpace(last.Changelog)
+            ? last.Changelog
+            : AppUpdateService.GetEmbeddedCurrentVersionChangelog();
+
+        ShowVersionModal(
+            versionTag: AppUpdateService.CurrentAppVersion,
+            title: $"История версии v{AppUpdateService.CurrentAppVersion}",
+            changelog: changelog,
+            isPrerelease: false,
+            isNewUpdate: false,
+            downloadUrl: null);
+    }
+
+    public void ShowVersionModal(
+        string versionTag,
+        string title,
+        string changelog,
+        bool isPrerelease,
+        bool isNewUpdate,
+        string? downloadUrl)
+    {
+        _currentDownloadUrl = downloadUrl ?? string.Empty;
+        _latestVersionTag = versionTag ?? string.Empty;
+        _lastChangelogMarkdown = changelog ?? string.Empty;
+
+        UpdateModalTitleText.Text = title;
+        UpdateTagNameText.Text = $"Версия {versionTag}";
+        PopulateRichTextBlockWithMarkdown(UpdateChangelogText, _lastChangelogMarkdown);
+
+        UpdateStableBadge.Visibility = isPrerelease ? Visibility.Collapsed : Visibility.Visible;
+        UpdatePrereleaseBadge.Visibility = isPrerelease ? Visibility.Visible : Visibility.Collapsed;
+
+        InstallUpdateButton.Visibility = isNewUpdate ? Visibility.Visible : Visibility.Collapsed;
+        SkipVersionButton.Visibility = isNewUpdate ? Visibility.Visible : Visibility.Collapsed;
+        CloseUpdateOverlayButtonText.Text = isNewUpdate ? "Позже" : "Закрыть";
+
+        UpdateNotificationOverlay.Visibility = Visibility.Visible;
+        if (MirrlyMotion.AreAnimationsEnabled)
+        {
+            ShowUpdateOverlayStoryboard.Begin();
+        }
+        else
+        {
+            UpdateNotificationOverlay.Opacity = 1.0;
+            UpdateCardScale.ScaleX = 1.0;
+            UpdateCardScale.ScaleY = 1.0;
+            UpdateCardTranslate.Y = 0;
+        }
+
+        _ = DispatcherQueue.TryEnqueue(() =>
+        {
+            Control focusTarget = InstallUpdateButton.Visibility == Visibility.Visible
+                ? InstallUpdateButton
+                : CloseUpdateOverlayButton;
+            focusTarget.Focus(FocusState.Programmatic);
+        });
+    }
+
+    private void RootGrid_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Escape && UpdateNotificationOverlay.Visibility == Visibility.Visible)
+        {
+            e.Handled = true;
+            HideUpdateModal();
+        }
+    }
+
+    private void UpdateNotificationOverlay_PointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        if (ReferenceEquals(e.OriginalSource, UpdateNotificationOverlay) &&
+            UpdateNotificationOverlay.Visibility == Visibility.Visible)
+        {
+            e.Handled = true;
+            HideUpdateModal();
+        }
+    }
+
+    private void UpdateNotificationOverlay_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Escape && UpdateNotificationOverlay.Visibility == Visibility.Visible)
+        {
+            e.Handled = true;
+            HideUpdateModal();
+        }
+    }
+
+    private void HideUpdateModal()
+    {
+        if (MirrlyMotion.AreAnimationsEnabled)
+        {
+            HideUpdateOverlayStoryboard.Begin();
+            return;
+        }
+
+        UpdateNotificationOverlay.Opacity = 0.0;
+        UpdateNotificationOverlay.Visibility = Visibility.Collapsed;
+    }
+
+    private void DownloadUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        var targetUrl = AppUpdateService.IsSafeReleaseUrl(_currentDownloadUrl)
+            ? _currentDownloadUrl
+            : AppUpdateService.ReleasesPageUrl;
+
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = targetUrl,
+                UseShellExecute = true,
+            });
+        }
+        catch (Exception ex)
+        {
+            App.ErrorLog.LogError("App update open URL", $"Не удалось открыть страницу релиза: {ex.Message}", ex);
+        }
+
+        HideUpdateModal();
+    }
+
+    private async void SkipVersion_Click(object sender, RoutedEventArgs e)
+    {
+        if (!string.IsNullOrWhiteSpace(_latestVersionTag))
+        {
+            try
+            {
+                var current = await ReadUpdateConfigAsync();
+                var updated = current with
+                {
+                    SkippedVersion = _latestVersionTag.Trim(),
+                    SkippedVersionUtc = DateTime.UtcNow,
+                };
+                await App.Service.SaveMirroredProductSectionAsync(
+                    MirrlyProfileCatalog.GlobalId,
+                    updated.ToSettingsDictionary());
+            }
+            catch (Exception ex)
+            {
+                App.ErrorLog.LogError("App update skip", $"Не удалось сохранить пропуск версии: {ex.Message}", ex);
+            }
+        }
+
+        HideUpdateModal();
+    }
+
+    private void CloseUpdateOverlay_Click(object sender, RoutedEventArgs e) => HideUpdateModal();
+
+    private static void PopulateRichTextBlockWithMarkdown(RichTextBlock rtb, string markdown)
+    {
+        rtb.Blocks.Clear();
+        if (string.IsNullOrWhiteSpace(markdown))
+        {
+            return;
+        }
+
+        var primaryBrush = (Brush)Application.Current.Resources["MirrlyTextPrimaryBrush"];
+        var secondaryBrush = (Brush)Application.Current.Resources["MirrlyTextSecondaryBrush"];
+        var accentBrush = (Brush)Application.Current.Resources["MirrlyAccentBrush"];
+        var linkBrush = (Brush)Application.Current.Resources["AccentTextFillColorPrimaryBrush"];
+        var ruleBrush = (Brush)Application.Current.Resources["MirrlyHairlineBrush"];
+
+        var lines = markdown.Split(["\r\n", "\n"], StringSplitOptions.None);
+        Paragraph? currentParagraph = null;
+        var inCodeFence = false;
+        var codeFenceLines = new List<string>();
+
+        void FlushCodeFence()
+        {
+            if (codeFenceLines.Count == 0)
+            {
+                return;
+            }
+
+            var codeText = string.Join(Environment.NewLine, codeFenceLines);
+            codeFenceLines.Clear();
+            var codeParagraph = new Paragraph { Margin = new Thickness(0, 6, 0, 8) };
+            codeParagraph.Inlines.Add(new InlineUIContainer
+            {
+                Child = new Border
+                {
+                    Background = new SolidColorBrush(Color.FromArgb(255, 8, 11, 16)),
+                    BorderBrush = ruleBrush,
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(6),
+                    Padding = new Thickness(12, 8, 12, 8),
+                    Child = new TextBlock
+                    {
+                        Text = codeText,
+                        FontFamily = new FontFamily("Cascadia Mono"),
+                        FontSize = 11.5,
+                        Foreground = accentBrush,
+                        TextWrapping = TextWrapping.Wrap,
+                        IsTextSelectionEnabled = true,
+                    },
+                },
+            });
+            rtb.Blocks.Add(codeParagraph);
+        }
+
+        foreach (var line in lines)
+        {
+            var trimmedLine = line.Trim();
+
+            if (trimmedLine.StartsWith("```", StringComparison.Ordinal))
+            {
+                currentParagraph = null;
+                if (inCodeFence)
+                {
+                    FlushCodeFence();
+                    inCodeFence = false;
+                }
+                else
+                {
+                    inCodeFence = true;
+                    codeFenceLines.Clear();
+                }
+
+                continue;
+            }
+
+            if (inCodeFence)
+            {
+                codeFenceLines.Add(line.TrimEnd());
+                continue;
+            }
+
+            if (trimmedLine.StartsWith('>'))
+            {
+                var quoteText = trimmedLine.TrimStart('>').Trim();
+                var quoteParagraph = new Paragraph { Margin = new Thickness(12, 6, 0, 6) };
+                quoteParagraph.Inlines.Add(new Run { Text = "┃  ", FontWeight = FontWeights.Bold, Foreground = accentBrush });
+                var quoteContent = new Italic { Foreground = secondaryBrush };
+                ParseInlineMarkdown(quoteContent.Inlines, quoteText, accentBrush, linkBrush);
+                quoteParagraph.Inlines.Add(quoteContent);
+                rtb.Blocks.Add(quoteParagraph);
+                currentParagraph = null;
+                continue;
+            }
+
+            if (trimmedLine.StartsWith('#'))
+            {
+                var depth = 0;
+                while (depth < trimmedLine.Length && trimmedLine[depth] == '#')
+                {
+                    depth++;
+                }
+
+                var headerText = trimmedLine[depth..].Trim();
+                var headerParagraph = new Paragraph { Margin = new Thickness(0, depth == 1 ? 12 : 8, 0, 4) };
+                headerParagraph.Inlines.Add(new Run
+                {
+                    Text = headerText,
+                    FontSize = depth == 1 ? 15.5 : depth == 2 ? 14 : 13,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = primaryBrush,
+                });
+                rtb.Blocks.Add(headerParagraph);
+                currentParagraph = null;
+                continue;
+            }
+
+            if (trimmedLine is "---" or "***")
+            {
+                var ruleParagraph = new Paragraph { Margin = new Thickness(0, 10, 0, 10) };
+                ruleParagraph.Inlines.Add(new InlineUIContainer
+                {
+                    Child = new Border
+                    {
+                        Height = 1,
+                        Background = ruleBrush,
+                        HorizontalAlignment = HorizontalAlignment.Stretch,
+                        Width = rtb.ActualWidth > 0 ? rtb.ActualWidth : 540,
+                    },
+                });
+                rtb.Blocks.Add(ruleParagraph);
+                currentParagraph = null;
+                continue;
+            }
+
+            if (trimmedLine.StartsWith("* ", StringComparison.Ordinal) ||
+                trimmedLine.StartsWith("- ", StringComparison.Ordinal) ||
+                trimmedLine.StartsWith("• ", StringComparison.Ordinal))
+            {
+                var itemText = trimmedLine[2..].Trim();
+                var listParagraph = new Paragraph { Margin = new Thickness(14, 3, 0, 3) };
+                listParagraph.Inlines.Add(new Run { Text = "•  ", FontWeight = FontWeights.Bold, Foreground = accentBrush });
+                ParseInlineMarkdown(listParagraph.Inlines, itemText, accentBrush, linkBrush);
+                rtb.Blocks.Add(listParagraph);
+                currentParagraph = null;
+                continue;
+            }
+
+            if (trimmedLine.Length > 2 && char.IsDigit(trimmedLine[0]))
+            {
+                var dotIndex = trimmedLine.IndexOf('.');
+                if (dotIndex > 0 &&
+                    dotIndex < trimmedLine.Length - 1 &&
+                    trimmedLine[dotIndex + 1] == ' ' &&
+                    trimmedLine[..dotIndex].All(char.IsDigit))
+                {
+                    var numberPrefix = trimmedLine[..(dotIndex + 2)];
+                    var itemText = trimmedLine[(dotIndex + 2)..].Trim();
+                    var listParagraph = new Paragraph { Margin = new Thickness(14, 3, 0, 3) };
+                    listParagraph.Inlines.Add(new Run { Text = numberPrefix + " ", FontWeight = FontWeights.Bold, Foreground = accentBrush });
+                    ParseInlineMarkdown(listParagraph.Inlines, itemText, accentBrush, linkBrush);
+                    rtb.Blocks.Add(listParagraph);
+                    currentParagraph = null;
+                    continue;
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(line))
+            {
+                currentParagraph = null;
+                continue;
+            }
+
+            if (currentParagraph is null)
+            {
+                currentParagraph = new Paragraph { Margin = new Thickness(0, 4, 0, 4) };
+                rtb.Blocks.Add(currentParagraph);
+            }
+            else
+            {
+                currentParagraph.Inlines.Add(new LineBreak());
+            }
+
+            ParseInlineMarkdown(currentParagraph.Inlines, line, accentBrush, linkBrush);
+        }
+
+        if (inCodeFence)
+        {
+            FlushCodeFence();
+        }
+    }
+
+    private static void ParseInlineMarkdown(InlineCollection inlines, string text, Brush codeBrush, Brush linkBrush)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return;
+        }
+
+        var i = 0;
+        while (i < text.Length)
+        {
+            if (text[i] == '`')
+            {
+                var end = text.IndexOf('`', i + 1);
+                if (end != -1)
+                {
+                    inlines.Add(new Run
+                    {
+                        Text = text.Substring(i + 1, end - (i + 1)),
+                        FontFamily = new FontFamily("Cascadia Mono"),
+                        FontSize = 12,
+                        Foreground = codeBrush,
+                    });
+                    i = end + 1;
+                    continue;
+                }
+            }
+
+            if (text[i] == '[')
+            {
+                var endText = text.IndexOf("](", i + 1, StringComparison.Ordinal);
+                if (endText != -1)
+                {
+                    var endUrl = text.IndexOf(')', endText + 2);
+                    if (endUrl != -1)
+                    {
+                        var linkText = text.Substring(i + 1, endText - (i + 1));
+                        var urlStr = text.Substring(endText + 2, endUrl - (endText + 2));
+                        if (Uri.TryCreate(urlStr, UriKind.Absolute, out var uri) &&
+                            (string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ||
+                             string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            var hyperlink = new Hyperlink { NavigateUri = uri, Foreground = linkBrush };
+                            hyperlink.Inlines.Add(new Run { Text = linkText });
+                            inlines.Add(hyperlink);
+                            i = endUrl + 1;
+                            continue;
+                        }
+                    }
+                }
+            }
+
+            if (text.AsSpan(i).StartsWith("**", StringComparison.Ordinal))
+            {
+                var end = text.IndexOf("**", i + 2, StringComparison.Ordinal);
+                if (end != -1)
+                {
+                    var bold = new Bold();
+                    ParseInlineMarkdown(bold.Inlines, text.Substring(i + 2, end - (i + 2)), codeBrush, linkBrush);
+                    inlines.Add(bold);
+                    i = end + 2;
+                    continue;
+                }
+            }
+
+            if (text.AsSpan(i).StartsWith("__", StringComparison.Ordinal))
+            {
+                var end = text.IndexOf("__", i + 2, StringComparison.Ordinal);
+                if (end != -1)
+                {
+                    var bold = new Bold();
+                    ParseInlineMarkdown(bold.Inlines, text.Substring(i + 2, end - (i + 2)), codeBrush, linkBrush);
+                    inlines.Add(bold);
+                    i = end + 2;
+                    continue;
+                }
+            }
+
+            var nextSpecial = -1;
+            for (var k = i + 1; k < text.Length; k++)
+            {
+                if (text[k] is '*' or '_' or '`' or '[')
+                {
+                    nextSpecial = k;
+                    break;
+                }
+            }
+
+            if (nextSpecial == -1)
+            {
+                inlines.Add(new Run { Text = text[i..] });
+                break;
+            }
+
+            inlines.Add(new Run { Text = text.Substring(i, nextSpecial - i) });
+            i = nextSpecial;
+        }
+    }
+
     public void ShowNotification(
         string message,
         InfoBarSeverity severity = InfoBarSeverity.Informational,
@@ -697,6 +1317,7 @@ public sealed partial class MainWindow : Window
         _traySyncTimer.Stop();
         MirrlyMotion.StopStatusPulse(TitleBarSessionDot);
         App.SensitiveDataVisibilityChanged -= App_SensitiveDataVisibilityChanged;
+        AppUpdateService.UpdateStatusChanged -= AppUpdateService_UpdateStatusChanged;
 
         try
         {

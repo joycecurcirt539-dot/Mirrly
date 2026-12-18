@@ -44,6 +44,8 @@ internal static class MirrlyMotion
         public bool IsActive;
     }
 
+    public static bool AreAnimationsEnabled => AnimationsEnabled;
+
     private static bool AnimationsEnabled
     {
         get

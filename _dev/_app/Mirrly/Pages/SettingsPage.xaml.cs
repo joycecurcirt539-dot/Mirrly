@@ -18,7 +18,7 @@ namespace Mirrly.Pages;
 
 public sealed partial class SettingsPage : Page
 {
-    private static readonly string[] CategoryTags = ["profiles", "video", "audio", "input", "window", "advanced"];
+    private static readonly string[] CategoryTags = ["profiles", "video", "audio", "input", "window", "advanced", "updates"];
 
     private static readonly IReadOnlySet<string> SharedSettingKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
@@ -40,6 +40,9 @@ public sealed partial class SettingsPage : Page
         MirrlyHotKeyConfig.KeyDetachedFullscreen,
         MirrlyHotKeyConfig.KeyDetachedAlwaysOnTop,
         MirrlyTrayIconConfig.KeyIconStyle,
+        MirrlyUpdateConfig.KeyAutoCheck,
+        MirrlyUpdateConfig.KeySkippedVersion,
+        MirrlyUpdateConfig.KeySkippedVersionUtc,
         "window.width",
         "window.height",
         "device.screen_off_timeout",
@@ -74,7 +77,10 @@ public sealed partial class SettingsPage : Page
         App.ErrorLog.EntryWritten += ErrorLog_EntryWritten;
         App.SensitiveDataVisibilityChanged -= App_SensitiveDataVisibilityChanged;
         App.SensitiveDataVisibilityChanged += App_SensitiveDataVisibilityChanged;
+        AppUpdateService.UpdateStatusChanged -= AppUpdateService_UpdateStatusChanged;
+        AppUpdateService.UpdateStatusChanged += AppUpdateService_UpdateStatusChanged;
         UpdateErrorLogSummary();
+        RefreshUpdateStatusCard(AppUpdateService.LastCheckResult);
     }
 
     protected override void OnNavigatedFrom(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
@@ -83,6 +89,7 @@ public sealed partial class SettingsPage : Page
         CancelHotKeyRecording();
         App.ErrorLog.EntryWritten -= ErrorLog_EntryWritten;
         App.SensitiveDataVisibilityChanged -= App_SensitiveDataVisibilityChanged;
+        AppUpdateService.UpdateStatusChanged -= AppUpdateService_UpdateStatusChanged;
     }
 
     private async void SettingsPage_Loaded(object sender, RoutedEventArgs e)
@@ -104,7 +111,7 @@ public sealed partial class SettingsPage : Page
             ShowImeToggle, PreferTextToggle, NoClipboardAutosyncToggle, AlwaysOnTopToggle, BorderlessToggle,
             FullscreenToggle, DetachedPreviewStretchToggle, StayAwakeToggle, TurnScreenOffToggle, DisableScreensaverToggle,
             ForceAdbForwardToggle, UseUsbByDefaultToggle, ReconnectLastDeviceToggle, PreferConnectedDeviceToggle,
-            IgnoreDeviceFiltersToggle, PrintFpsToggle, HotKeysEnabledToggle
+            IgnoreDeviceFiltersToggle, PrintFpsToggle, HotKeysEnabledToggle, AutoCheckUpdatesToggle
         })
         {
             toggle.Toggled += (_, _) => MarkDirty();
@@ -309,6 +316,10 @@ public sealed partial class SettingsPage : Page
         SetToggleState(IgnoreDeviceFiltersToggle, GetValue(effective, "transport.ignore_device_filters"));
         SetComboSelection(BitrateModeExperimentComboBox, GetValue(effective, "mirrly.video.bitrate_mode_experiment"));
         SetComboSelection(FlacCompressionExperimentComboBox, GetValue(effective, "mirrly.audio.flac_compression_experiment"));
+
+        var updateConfig = MirrlyUpdateConfig.FromSettings(effective);
+        AutoCheckUpdatesToggle.IsOn = updateConfig.AutoCheck;
+        RefreshUpdateStatusCard(AppUpdateService.LastCheckResult);
     }
 
     private async Task SaveAsync()
@@ -375,6 +386,7 @@ public sealed partial class SettingsPage : Page
                 ["transport.ignore_device_filters"] = GetToggleValue(IgnoreDeviceFiltersToggle),
                 ["mirrly.video.bitrate_mode_experiment"] = GetComboValue(BitrateModeExperimentComboBox),
                 ["mirrly.audio.flac_compression_experiment"] = GetComboValue(FlacCompressionExperimentComboBox),
+                [MirrlyUpdateConfig.KeyAutoCheck] = GetToggleValue(AutoCheckUpdatesToggle),
             };
 
             var videoCodecForPersistence = GetSelectedVideoCodecForPersistence();
@@ -1169,6 +1181,105 @@ public sealed partial class SettingsPage : Page
             ? new SolidColorBrush(Color.FromArgb(255, 245, 183, 59))
             : new SolidColorBrush(Color.FromArgb(255, 125, 188, 255));
         HotKeyStatusTextBlock.Visibility = Visibility.Visible;
+    }
+
+    private void AppUpdateService_UpdateStatusChanged(object? sender, AppUpdateResult result)
+    {
+        _ = DispatcherQueue.TryEnqueue(() => RefreshUpdateStatusCard(result));
+    }
+
+    private void RefreshUpdateStatusCard(AppUpdateResult? result)
+    {
+        if (AppUpdateStatusText is null || AppVersionBadge is null || AppVersionBadgeText is null)
+        {
+            return;
+        }
+
+        if (result is null)
+        {
+            AppUpdateStatusText.Text = $"Установлена: v{AppUpdateService.CurrentAppVersion}";
+            SetUpdateBadge(
+                "НЕ ПРОВЕРЕНО",
+                Color.FromArgb(255, 20, 26, 36),
+                Color.FromArgb(255, 34, 43, 59),
+                Color.FromArgb(255, 154, 166, 184));
+            return;
+        }
+
+        if (!result.CheckSucceeded)
+        {
+            AppUpdateStatusText.Text = result.StatusText;
+            SetUpdateBadge(
+                "ОШИБКА",
+                Color.FromArgb(255, 42, 20, 25),
+                Color.FromArgb(255, 122, 45, 54),
+                Color.FromArgb(255, 242, 95, 107));
+            return;
+        }
+
+        if (result.UpdateAvailable)
+        {
+            AppUpdateStatusText.Text = $"Текущая: v{AppUpdateService.CurrentAppVersion} · Доступна: {result.LatestVersion}";
+            SetUpdateBadge(
+                result.LatestVersion,
+                Color.FromArgb(255, 36, 28, 14),
+                Color.FromArgb(255, 110, 84, 30),
+                Color.FromArgb(255, 245, 183, 59));
+            return;
+        }
+
+        AppUpdateStatusText.Text = $"Установлена: v{AppUpdateService.CurrentAppVersion} · Актуально";
+        SetUpdateBadge(
+            "АКТУАЛЬНО",
+            Color.FromArgb(255, 18, 39, 32),
+            Color.FromArgb(255, 38, 90, 70),
+            Color.FromArgb(255, 52, 211, 153));
+    }
+
+    private void SetUpdateBadge(string text, Color background, Color border, Color foreground)
+    {
+        AppVersionBadgeText.Text = text;
+        AppVersionBadge.Background = new SolidColorBrush(background);
+        AppVersionBadge.BorderBrush = new SolidColorBrush(border);
+        AppVersionBadgeText.Foreground = new SolidColorBrush(foreground);
+    }
+
+    private async void CheckUpdatesButton_Click(object sender, RoutedEventArgs e)
+    {
+        CheckUpdatesButton.IsEnabled = false;
+        AppUpdateStatusText.Text = "Проверка GitHub...";
+        SetUpdateBadge(
+            "ПРОВЕРКА",
+            Color.FromArgb(255, 21, 37, 61),
+            Color.FromArgb(255, 44, 85, 138),
+            Color.FromArgb(255, 77, 163, 255));
+
+        try
+        {
+            var result = await AppUpdateService.CheckForUpdatesAsync();
+            RefreshUpdateStatusCard(result);
+            MainWindow.Instance.UpdateSidebarStatus(result);
+            if (result.UpdateAvailable)
+            {
+                MainWindow.Instance.ShowUpdateModal(result);
+            }
+        }
+        finally
+        {
+            CheckUpdatesButton.IsEnabled = true;
+        }
+    }
+
+    private void OpenChangelogButton_Click(object sender, RoutedEventArgs e)
+    {
+        var last = AppUpdateService.LastCheckResult;
+        if (last is not null && last.UpdateAvailable)
+        {
+            MainWindow.Instance.ShowUpdateModal(last);
+            return;
+        }
+
+        MainWindow.Instance.ShowCurrentVersionModal();
     }
 
     private static bool IsKeyDown(VirtualKey key) =>

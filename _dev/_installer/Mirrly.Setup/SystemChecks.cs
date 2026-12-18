@@ -232,7 +232,7 @@ internal static class SystemChecks
             {
                 Timeout = TimeSpan.FromMinutes(3)
             };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("Mirrly-Setup/5.2.0");
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("Mirrly-Setup/5.2.1");
 
             using (var resp = await http.GetAsync(OfficialVcRedistX64Url, HttpCompletionOption.ResponseHeadersRead, ct))
             {

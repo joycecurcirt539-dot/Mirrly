@@ -25,6 +25,7 @@ internal static class MirrlyWindowChromeHelper
     private const long WsExAppWindow = 0x00040000L;
     private const uint WmDestroy = 0x0002;
     private const uint WmGetMinMaxInfo = 0x0024;
+    private const uint WmDpiChanged = 0x02E0;
     private const nuint MinSizeSubclassId = 0x4D4D4901;
 
     private delegate nint SubclassProc(
@@ -101,6 +102,14 @@ internal static class MirrlyWindowChromeHelper
             (int)Math.Round(heightDip * scale));
     }
 
+    public static SizeInt32 ClampToMinimumSize(SizeInt32 currentSize, int minWidthDip, int minHeightDip, uint dpi)
+    {
+        var minSize = ComputeScaledSize(minWidthDip, minHeightDip, dpi);
+        return new SizeInt32(
+            Math.Max(currentSize.Width, minSize.Width),
+            Math.Max(currentSize.Height, minSize.Height));
+    }
+
     public static void ApplyInitialWindowSize(Window window, int widthDip, int heightDip)
     {
         var hwnd = WindowNative.GetWindowHandle(window);
@@ -116,7 +125,7 @@ internal static class MirrlyWindowChromeHelper
             return null;
         }
 
-        return new WindowMinSizeConstraint(hwnd, minWidthDip, minHeightDip);
+        return new WindowMinSizeConstraint(window, hwnd, minWidthDip, minHeightDip);
     }
 
     public static void ApplyDarkTitleBar(Window window, string title, UIElement? dragTitleBarElement = null)
@@ -279,19 +288,115 @@ internal static class MirrlyWindowChromeHelper
 
     private sealed class WindowMinSizeConstraint : IDisposable
     {
+        private readonly Window _window;
         private readonly int _minWidthDip;
         private readonly int _minHeightDip;
         private readonly SubclassProc _proc;
         private nint _hwnd;
         private bool _attached;
+        private bool _isClampingSize;
 
-        public WindowMinSizeConstraint(nint hwnd, int minWidthDip, int minHeightDip)
+        public WindowMinSizeConstraint(Window window, nint hwnd, int minWidthDip, int minHeightDip)
         {
+            _window = window;
             _hwnd = hwnd;
             _minWidthDip = minWidthDip;
             _minHeightDip = minHeightDip;
             _proc = WindowSubclassCallback;
             _attached = SetWindowSubclass(_hwnd, _proc, MinSizeSubclassId, 0);
+
+            var initialDpi = GetDpiForWindow(_hwnd);
+            ApplyPresenterMinimumSize(initialDpi);
+            ClampCurrentSizeIfNeeded(initialDpi);
+            _window.AppWindow.Changed += AppWindow_Changed;
+        }
+
+        private void ApplyPresenterMinimumSize(uint dpi)
+        {
+            try
+            {
+                if (_window.AppWindow.Presenter is OverlappedPresenter presenter)
+                {
+                    var minSize = ComputeScaledSize(_minWidthDip, _minHeightDip, dpi);
+                    presenter.PreferredMinimumWidth = minSize.Width;
+                    presenter.PreferredMinimumHeight = minSize.Height;
+                }
+            }
+            catch
+            {
+                // Keep WM_GETMINMAXINFO and AppWindow.Changed fallback active.
+            }
+        }
+
+        private void ClampCurrentSizeIfNeeded(uint dpi)
+        {
+            if (_isClampingSize || _hwnd == nint.Zero)
+            {
+                return;
+            }
+
+            if (_window.AppWindow.Presenter is OverlappedPresenter presenter &&
+                presenter.State != OverlappedPresenterState.Restored)
+            {
+                return;
+            }
+
+            var current = _window.AppWindow.Size;
+            var clamped = ClampToMinimumSize(current, _minWidthDip, _minHeightDip, dpi);
+            if (clamped.Width == current.Width && clamped.Height == current.Height)
+            {
+                return;
+            }
+
+            _isClampingSize = true;
+            try
+            {
+                _window.AppWindow.Resize(clamped);
+            }
+            catch
+            {
+                // Ignore resize errors during teardown.
+            }
+            finally
+            {
+                _isClampingSize = false;
+            }
+        }
+
+        private void AppWindow_Changed(AppWindow sender, AppWindowChangedEventArgs args)
+        {
+            if (!args.DidSizeChange || _isClampingSize || _hwnd == nint.Zero)
+            {
+                return;
+            }
+
+            if (_window.AppWindow.Presenter is OverlappedPresenter presenter &&
+                presenter.State != OverlappedPresenterState.Restored)
+            {
+                return;
+            }
+
+            var dpi = GetDpiForWindow(_hwnd);
+            var current = sender.Size;
+            var clamped = ClampToMinimumSize(current, _minWidthDip, _minHeightDip, dpi);
+            if (clamped.Width == current.Width && clamped.Height == current.Height)
+            {
+                return;
+            }
+
+            _isClampingSize = true;
+            try
+            {
+                sender.Resize(clamped);
+            }
+            catch
+            {
+                // Ignore resize errors during teardown.
+            }
+            finally
+            {
+                _isClampingSize = false;
+            }
         }
 
         private nint WindowSubclassCallback(
@@ -304,6 +409,7 @@ internal static class MirrlyWindowChromeHelper
         {
             if (uMsg == WmGetMinMaxInfo && lParam != nint.Zero)
             {
+                _ = DefSubclassProc(hWnd, uMsg, wParam, lParam);
                 var dpi = GetDpiForWindow(hWnd);
                 var minSize = ComputeScaledSize(_minWidthDip, _minHeightDip, dpi);
                 var mmi = Marshal.PtrToStructure<MINMAXINFO>(lParam);
@@ -311,6 +417,17 @@ internal static class MirrlyWindowChromeHelper
                 mmi.ptMinTrackSize.Y = Math.Max(mmi.ptMinTrackSize.Y, minSize.Height);
                 Marshal.StructureToPtr(mmi, lParam, fDeleteOld: false);
                 return nint.Zero;
+            }
+
+            if (uMsg == WmDpiChanged)
+            {
+                var newDpi = (uint)(wParam.ToInt64() & 0xFFFF);
+                if (newDpi == 0)
+                {
+                    newDpi = GetDpiForWindow(hWnd);
+                }
+
+                ApplyPresenterMinimumSize(newDpi);
             }
 
             if (uMsg == WmDestroy)
@@ -323,6 +440,15 @@ internal static class MirrlyWindowChromeHelper
 
         public void Dispose()
         {
+            try
+            {
+                _window.AppWindow.Changed -= AppWindow_Changed;
+            }
+            catch
+            {
+                // Ignore if AppWindow is already destroyed.
+            }
+
             if (_attached && _hwnd != nint.Zero)
             {
                 _ = RemoveWindowSubclass(_hwnd, _proc, MinSizeSubclassId);

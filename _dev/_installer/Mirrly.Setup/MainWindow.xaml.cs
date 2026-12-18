@@ -209,8 +209,8 @@ public partial class MainWindow : Window
             ? $"Обнаружено: Windows {_report.OsMajor}.{_report.OsMinor} (сборка {_report.OsBuild}), x64: {(_report.Is64BitOs ? "Да" : "Нет")}"
             : $"Detected: Windows {_report.OsMajor}.{_report.OsMinor} (build {_report.OsBuild}), x64: {(_report.Is64BitOs ? "Yes" : "No")}";
         UnsupportedReasonText.Text = _ru
-            ? "Mirrly v5.2.0 требует 64-разрядную Windows 10 версии 1809 (сборка 17763) или выше, либо Windows 11 x64."
-            : "Mirrly v5.2.0 requires 64-bit Windows 10 1809 (build 17763) or later, or Windows 11 x64.";
+            ? "Mirrly v5.2.1 требует 64-разрядную Windows 10 версии 1809 (сборка 17763) или выше, либо Windows 11 x64."
+            : "Mirrly v5.2.1 requires 64-bit Windows 10 1809 (build 17763) or later, or Windows 11 x64.";
 
         UninstallTitleText.Text = _ru ? "Удаление Mirrly" : "Uninstall Mirrly";
         UninstallDescText.Text = _ru

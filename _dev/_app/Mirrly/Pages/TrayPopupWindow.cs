@@ -22,7 +22,8 @@ internal readonly record struct TrayPopupState(
     string DeviceSubtitle,
     string SessionSubtitle,
     string SelectedProfileId,
-    string VersionTag);
+    string VersionTag,
+    string? AvailableUpdateVersion = null);
 
 internal sealed class TrayPopupWindow : Window
 {
@@ -44,6 +45,8 @@ internal sealed class TrayPopupWindow : Window
     // Quick Widget controls
     private readonly Ellipse _widgetStatusDot;
     private readonly TextBlock _widgetVersionText;
+    private readonly Button _updateBannerButton;
+    private readonly TextBlock _updateBannerText;
     private readonly Button _deviceTileButton;
     private readonly TextBlock _deviceTitleText;
     private readonly TextBlock _deviceSubText;
@@ -74,6 +77,8 @@ internal sealed class TrayPopupWindow : Window
     private readonly Button _menuWifiButton;
     private readonly Button _menuSettingsButton;
     private readonly Button _menuDiagnosticsButton;
+    private readonly Button _menuUpdateButton;
+    private readonly TextBlock _menuUpdateText;
     private readonly Button _menuExitButton;
     private readonly TextBlock _menuVersionFooterText;
 
@@ -86,7 +91,7 @@ internal sealed class TrayPopupWindow : Window
         DeviceSubtitle: "USB или Wi‑Fi",
         SessionSubtitle: "Ожидание",
         SelectedProfileId: MirrlyProfileCatalog.BalanceId,
-        VersionTag: "scrcpy 5.1");
+        VersionTag: $"v{AppUpdateService.CurrentAppVersion}");
 
     private bool _allowClose;
     private bool _isFlyoutOpen;
@@ -108,7 +113,7 @@ internal sealed class TrayPopupWindow : Window
 
         _widgetVersionText = new TextBlock
         {
-            Text = "scrcpy 5.1",
+            Text = $"v{AppUpdateService.CurrentAppVersion}",
             FontSize = 10.5,
             FontFamily = new FontFamily("Cascadia Mono"),
             Foreground = GetBrush("MirrlyTextMutedBrush"),
@@ -157,6 +162,43 @@ internal sealed class TrayPopupWindow : Window
         Grid.SetColumn(versionBadge, 1);
         headerRow.Children.Add(brandStack);
         headerRow.Children.Add(versionBadge);
+
+        _updateBannerText = new TextBlock
+        {
+            Text = "Доступно обновление",
+            FontSize = 11.5,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            Foreground = GetBrush("SystemFillColorCautionBrush"),
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+        _updateBannerButton = new Button
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+            Visibility = Visibility.Collapsed,
+            Padding = new Thickness(8, 5, 8, 5),
+            CornerRadius = new CornerRadius(7),
+            Background = GetBrush("SystemFillColorCautionBackgroundBrush"),
+            BorderBrush = new SolidColorBrush(Color.FromArgb(255, 110, 84, 30)),
+            BorderThickness = new Thickness(1),
+            Content = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 6,
+                Children =
+                {
+                    new FontIcon
+                    {
+                        Glyph = "\uE896",
+                        FontSize = 11.5,
+                        Foreground = GetBrush("SystemFillColorCautionBrush"),
+                    },
+                    _updateBannerText,
+                },
+            },
+        };
+        _updateBannerButton.Click += (_, _) => InvokeAndHide(OpenUpdateRequested);
+        MirrlyMotion.AttachPressFeedback(_updateBannerButton, pressedScale: 0.98f);
 
         // Two-column Status Tiles
         _deviceTitleText = new TextBlock
@@ -388,6 +430,7 @@ internal sealed class TrayPopupWindow : Window
             Children =
             {
                 headerRow,
+                _updateBannerButton,
                 tilesGrid,
                 _profilePickerButton,
                 actionRow,
@@ -399,7 +442,7 @@ internal sealed class TrayPopupWindow : Window
         // ─── Context Menu Panel (Right-Click) ────────────────────────
         _menuToggleWindowIcon = new FontIcon
         {
-            Glyph = "\uE896",
+            Glyph = "\uE90E",
             FontSize = 12.5,
             Foreground = GetBrush("MirrlyTextSecondaryBrush"),
         };
@@ -426,11 +469,28 @@ internal sealed class TrayPopupWindow : Window
         _menuWifiButton = BuildMenuRow("\uE701", "Wi‑Fi Хаб", () => NavigateAndHide("wifi"));
         _menuSettingsButton = BuildMenuRow("\uE713", "Настройки", () => NavigateAndHide("settings"));
         _menuDiagnosticsButton = BuildMenuRow("\uE9D2", "Диагностика", () => NavigateAndHide("diagnostics"));
+        _menuUpdateText = new TextBlock
+        {
+            Text = "Обновить",
+            FontSize = 12.5,
+            Foreground = GetBrush("SystemFillColorCautionBrush"),
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+        _menuUpdateButton = BuildMenuRow(
+            new FontIcon
+            {
+                Glyph = "\uE896",
+                FontSize = 12.5,
+                Foreground = GetBrush("SystemFillColorCautionBrush"),
+            },
+            _menuUpdateText,
+            () => InvokeAndHide(OpenUpdateRequested));
+        _menuUpdateButton.Visibility = Visibility.Collapsed;
         _menuExitButton = BuildMenuRow("\uE7E8", "Выйти из Mirrly", () => InvokeAndHide(ExitRequested), isDanger: true);
 
         _menuVersionFooterText = new TextBlock
         {
-            Text = "Mirrly · scrcpy 5.1",
+            Text = $"Mirrly v{AppUpdateService.CurrentAppVersion}",
             FontSize = 10.5,
             FontFamily = new FontFamily("Cascadia Mono"),
             Foreground = GetBrush("MirrlyTextMutedBrush"),
@@ -453,6 +513,7 @@ internal sealed class TrayPopupWindow : Window
                 _menuSettingsButton,
                 _menuDiagnosticsButton,
                 CreateHairline(marginVertical: 3),
+                _menuUpdateButton,
                 _menuExitButton,
                 _menuVersionFooterText,
             },
@@ -521,6 +582,7 @@ internal sealed class TrayPopupWindow : Window
     public event EventHandler? ScreenshotRequested;
     public event EventHandler? CloseStreamRequested;
     public event EventHandler<string>? NavigateRequested;
+    public event EventHandler? OpenUpdateRequested;
     public event EventHandler? ExitRequested;
 
     public string SelectedProfileId => _state.SelectedProfileId;
@@ -616,7 +678,20 @@ internal sealed class TrayPopupWindow : Window
     private void ApplyStateToUi()
     {
         _widgetVersionText.Text = _state.VersionTag;
-        _menuVersionFooterText.Text = $"Mirrly · {_state.VersionTag}";
+        _menuVersionFooterText.Text = $"Mirrly {_state.VersionTag}";
+
+        if (!string.IsNullOrWhiteSpace(_state.AvailableUpdateVersion))
+        {
+            _updateBannerText.Text = $"Доступно обновление {_state.AvailableUpdateVersion}";
+            _updateBannerButton.Visibility = Visibility.Visible;
+            _menuUpdateText.Text = $"Обновить до {_state.AvailableUpdateVersion}";
+            _menuUpdateButton.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            _updateBannerButton.Visibility = Visibility.Collapsed;
+            _menuUpdateButton.Visibility = Visibility.Collapsed;
+        }
 
         if (_state.HasActiveSession)
         {
@@ -669,9 +744,9 @@ internal sealed class TrayPopupWindow : Window
 
         _quickScreenshotButton.IsEnabled = _state.HasActiveSession || _state.HasReadyDevice;
 
-        _footerToggleWindowIcon.Glyph = _state.IsMainWindowVisible ? "\uE896" : "\uE8A7";
+        _footerToggleWindowIcon.Glyph = _state.IsMainWindowVisible ? "\uE90E" : "\uE8A7";
         _footerToggleWindowText.Text = _state.IsMainWindowVisible ? "Свернуть" : "Открыть окно";
-        _menuToggleWindowIcon.Glyph = _state.IsMainWindowVisible ? "\uE896" : "\uE8A7";
+        _menuToggleWindowIcon.Glyph = _state.IsMainWindowVisible ? "\uE90E" : "\uE8A7";
         _menuToggleWindowText.Text = _state.IsMainWindowVisible ? "Свернуть в трей" : "Открыть окно";
 
         _menuShowStreamButton.Visibility = _state.HasActiveSession ? Visibility.Visible : Visibility.Collapsed;
